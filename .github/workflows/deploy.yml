@@ -1,0 +1,40 @@
+name: Deploy zu Google Apps Script
+
+# Pusht den Code bei jedem Push auf main automatisch zu Google.
+# Voraussetzung: Repository-Secret CLASP_RC mit dem Inhalt von ~/.clasprc.json
+# (einmalig lokal per `clasp login` erzeugt) und Secret SCRIPT_ID.
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - run: node test/run.js
+
+  deploy:
+    needs: tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: clasp installieren
+        run: npm install -g @google/clasp
+      - name: Zugangsdaten schreiben
+        run: echo "$CLASP_RC" > ~/.clasprc.json
+        env:
+          CLASP_RC: ${{ secrets.CLASP_RC }}
+      - name: .clasp.json erzeugen
+        run: |
+          printf '{ "scriptId": "%s", "rootDir": "." }' "${{ secrets.SCRIPT_ID }}" > .clasp.json
+      - name: Push zu Apps Script
+        run: clasp push --force

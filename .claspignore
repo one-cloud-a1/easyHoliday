@@ -1,0 +1,4 @@
+# Nur der Inhalt von src/ und das Manifest gehören zu Google Apps Script.
+**/**
+!appsscript.json
+!src/**

@@ -1,0 +1,143 @@
+/**
+ * Einrichtung und Verwaltung direkt aus dem Google Sheet heraus.
+ * Legt die Tabs an, befüllt Feiertage, erzeugt Startpasswörter und
+ * aktualisiert den Saldo-Tab.
+ */
+
+function onOpen() {
+  SpreadsheetApp.getUi()
+    .createMenu('Urlaubstool')
+    .addItem('1. Tabs einrichten', 'setupSheets')
+    .addItem('2. Feiertage NRW/RLP befüllen', 'seedHolidaysMenu')
+    .addSeparator()
+    .addItem('Startpasswort für markierte Zeile erzeugen', 'generateStartPasswordForSelection')
+    .addItem('Saldo-Tab aktualisieren', 'refreshBalanceSheet')
+    .addToUi();
+}
+
+/** Legt alle Tabs mit Überschriften an (idempotent). */
+function setupSheets() {
+  var book = ss_();
+  ensureSheetWithHeaders_(book, SHEET_EMPLOYEES, EMP_HEADERS);
+  ensureSheetWithHeaders_(book, SHEET_REQUESTS, REQ_HEADERS);
+  ensureSheetWithHeaders_(book, SHEET_HOLIDAYS, HOL_HEADERS);
+  ensureSheetWithHeaders_(book, SHEET_BALANCE, BAL_HEADERS);
+
+  // Beispielzeile für Mitarbeiter, falls leer.
+  var emp = book.getSheetByName(SHEET_EMPLOYEES);
+  if (emp.getLastRow() < 2) {
+    emp.appendRow([
+      'admin@firma.de', 'Verwaltung', 'NRW', ROLE_ADMIN,
+      30, 0, DEFAULT_WORKDAYS, 'ja', '', '', 'ja'
+    ]);
+  }
+  toast_('Tabs sind eingerichtet. Jetzt Mitarbeiter im Tab "Mitarbeiter" pflegen.');
+}
+
+function ensureSheetWithHeaders_(book, name, headers) {
+  var sheet = book.getSheetByName(name);
+  if (!sheet) sheet = book.insertSheet(name);
+  var current = sheet.getRange(1, 1, 1, Math.max(headers.length, sheet.getLastColumn() || 1)).getValues()[0];
+  var needsHeader = !current[0];
+  if (needsHeader) {
+    sheet.getRange(1, 1, 1, headers.length).setValues([headers]);
+    sheet.getRange(1, 1, 1, headers.length).setFontWeight('bold');
+    sheet.setFrozenRows(1);
+  }
+  return sheet;
+}
+
+function seedHolidaysMenu() {
+  var year = new Date().getFullYear();
+  var added = seedHolidays_(year) + seedHolidays_(year + 1);
+  toast_(added + ' Feiertage für ' + year + ' und ' + (year + 1) + ' ergänzt.');
+}
+
+/** Fügt fehlende gesetzliche Feiertage eines Jahres hinzu. Rückgabe: Anzahl. */
+function seedHolidays_(year) {
+  setupSheets();
+  var existing = {};
+  listHolidays_().forEach(function (h) {
+    var iso = normalizeDateValue_(h.Datum);
+    if (iso) existing[iso + '|' + String(h.Standort).toUpperCase()] = true;
+  });
+  var toAdd = computeGermanHolidays_(year).filter(function (h) {
+    return !existing[h.Datum + '|' + h.Standort];
+  });
+  toAdd.forEach(function (h) {
+    appendRow_(SHEET_HOLIDAYS, HOL_HEADERS, h);
+  });
+  return toAdd.length;
+}
+
+/**
+ * Erzeugt ein zufälliges Startpasswort für die aktuell markierte Mitarbeiterzeile,
+ * speichert dessen Hash und zeigt das Klartext-Passwort einmalig an.
+ */
+function generateStartPasswordForSelection() {
+  var book = ss_();
+  var sheet = book.getActiveSheet();
+  if (sheet.getName() !== SHEET_EMPLOYEES) {
+    SpreadsheetApp.getUi().alert('Bitte zuerst eine Zeile im Tab "' + SHEET_EMPLOYEES + '" markieren.');
+    return;
+  }
+  var row = sheet.getActiveRange().getRow();
+  if (row < 2) {
+    SpreadsheetApp.getUi().alert('Bitte eine Mitarbeiterzeile (nicht die Überschrift) markieren.');
+    return;
+  }
+  var data = readTable_(SHEET_EMPLOYEES);
+  var emp = data.rows.filter(function (r) { return r._row === row; })[0];
+  if (!emp || !emp.Email) {
+    SpreadsheetApp.getUi().alert('In dieser Zeile fehlt eine E-Mail-Adresse.');
+    return;
+  }
+  var password = generateReadablePassword_();
+  var salt = randomSalt_();
+  var hash = hashPassword_(password, salt);
+  setCells_(SHEET_EMPLOYEES, row, {
+    'Salt': salt, 'PasswortHash': hash, 'PasswortWechseln': 'ja'
+  });
+  SpreadsheetApp.getUi().alert(
+    'Startpasswort für ' + emp.Email + ':\n\n' + password +
+    '\n\nBitte dem Mitarbeiter sicher mitteilen. Beim ersten Login legt er sein eigenes Passwort fest. ' +
+    'Dieses Fenster wird nicht erneut angezeigt.'
+  );
+}
+
+function generateReadablePassword_() {
+  var alphabet = 'abcdefghijkmnpqrstuvwxyz23456789'; // ohne leicht verwechselbare Zeichen
+  var out = '';
+  for (var i = 0; i < 12; i++) {
+    out += alphabet.charAt(Math.floor(Math.random() * alphabet.length));
+    if (i === 3 || i === 7) out += '-';
+  }
+  return out;
+}
+
+/** Schreibt den Saldo-Tab für alle aktiven Mitarbeiter (laufendes Jahr) neu. */
+function refreshBalanceSheet() {
+  setupSheets();
+  var year = new Date().getFullYear();
+  var sheet = getSheet_(SHEET_BALANCE);
+  var holidayIndex = buildHolidayIndex_(listHolidays_());
+  var requests = listRequests_();
+  var rows = [];
+  listEmployees_().forEach(function (emp) {
+    if (!emp.Email) return;
+    var b = computeBalance_(emp, year, requests, holidayIndex);
+    rows.push([b.email, b.name, b.jahr, b.anspruch, b.uebertrag, b.genehmigt, b.offen, b.resturlaub]);
+  });
+  // Alles unter der Überschrift leeren und neu schreiben.
+  if (sheet.getLastRow() > 1) {
+    sheet.getRange(2, 1, sheet.getLastRow() - 1, BAL_HEADERS.length).clearContent();
+  }
+  if (rows.length > 0) {
+    sheet.getRange(2, 1, rows.length, BAL_HEADERS.length).setValues(rows);
+  }
+  toast_('Saldo für ' + rows.length + ' Mitarbeiter aktualisiert (Jahr ' + year + ').');
+}
+
+function toast_(msg) {
+  try { ss_().toast(msg, 'Urlaubstool', 6); } catch (e) { Logger.log(msg); }
+}

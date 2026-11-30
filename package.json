@@ -1,0 +1,13 @@
+{
+  "name": "urlaubstool",
+  "version": "1.0.0",
+  "description": "Urlaubstool als Google Apps Script Web-App mit Google Sheet als Datenspeicher. Eigener E-Mail/Passwort-Login, keine Google-Konten für Mitarbeiter.",
+  "private": true,
+  "scripts": {
+    "test": "node test/run.js",
+    "preview": "node scripts/build-preview.js",
+    "push": "clasp push",
+    "deploy": "clasp push && clasp deploy"
+  },
+  "license": "UNLICENSED"
+}

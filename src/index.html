@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <base target="_top">
+  <meta charset="utf-8">
+  <?!= include('styles'); ?>
+</head>
+<body>
+  <main id="app" class="container">
+    <div id="loading" class="center muted">Lädt…</div>
+  </main>
+
+  <!-- Login -->
+  <template id="tpl-login">
+    <section class="card auth">
+      <h1>Urlaubstool</h1>
+      <p class="muted">Bitte mit E-Mail und Passwort anmelden.</p>
+      <form id="login-form">
+        <label>E-Mail
+          <input type="email" name="email" autocomplete="username" required>
+        </label>
+        <label>Passwort
+          <input type="password" name="password" autocomplete="current-password" required>
+        </label>
+        <p class="error" data-error></p>
+        <button type="submit" class="primary">Anmelden</button>
+      </form>
+    </section>
+  </template>
+
+  <!-- Passwort setzen -->
+  <template id="tpl-setpw">
+    <section class="card auth">
+      <h1>Neues Passwort</h1>
+      <p class="muted" data-pw-hint>Bitte lege dein eigenes Passwort fest.</p>
+      <form id="setpw-form">
+        <label data-old-wrap>Bisheriges Passwort
+          <input type="password" name="old" autocomplete="current-password" required>
+        </label>
+        <label>Neues Passwort (min. 8 Zeichen)
+          <input type="password" name="new1" autocomplete="new-password" required minlength="8">
+        </label>
+        <label>Neues Passwort wiederholen
+          <input type="password" name="new2" autocomplete="new-password" required minlength="8">
+        </label>
+        <p class="error" data-error></p>
+        <button type="submit" class="primary">Passwort speichern</button>
+      </form>
+    </section>
+  </template>
+
+  <!-- Dashboard -->
+  <template id="tpl-dashboard">
+    <header class="topbar">
+      <div>
+        <strong data-user-name></strong>
+        <span class="muted" data-user-standort></span>
+      </div>
+      <nav>
+        <button class="link" data-nav-admin hidden>Verwaltung</button>
+        <button class="link" data-logout>Abmelden</button>
+      </nav>
+    </header>
+
+    <section class="hero card">
+      <div class="big" data-rest>–</div>
+      <div class="muted">Resturlaub (Tage), Jahr <span data-jahr></span></div>
+      <div class="stats">
+        <div><span data-anspruch>–</span><small>Anspruch</small></div>
+        <div><span data-uebertrag>–</span><small>Übertrag</small></div>
+        <div><span data-genehmigt>–</span><small>Genehmigt</small></div>
+        <div><span data-offen>–</span><small>Offen</small></div>
+      </div>
+      <p class="muted" data-verfuegbar></p>
+    </section>
+
+    <section class="card">
+      <h2>Urlaub beantragen</h2>
+      <form id="request-form" class="grid">
+        <label>Von
+          <input type="date" name="von" required>
+        </label>
+        <label>Bis
+          <input type="date" name="bis" required>
+        </label>
+        <label class="check"><input type="checkbox" name="halberStart"> Erster Tag halb</label>
+        <label class="check"><input type="checkbox" name="halberEnde"> Letzter Tag halb</label>
+        <label class="full">Notiz (optional)
+          <input type="text" name="notiz" maxlength="200">
+        </label>
+        <p class="error full" data-error></p>
+        <button type="submit" class="primary full">Antrag senden</button>
+      </form>
+    </section>
+
+    <section class="card">
+      <h2>Meine Anträge</h2>
+      <div data-requests class="list"></div>
+    </section>
+  </template>
+
+  <!-- Admin -->
+  <template id="tpl-admin">
+    <header class="topbar">
+      <div><strong>Verwaltung</strong></div>
+      <nav>
+        <button class="link" data-nav-dashboard>Mein Urlaub</button>
+        <button class="link" data-logout>Abmelden</button>
+      </nav>
+    </header>
+
+    <section class="card">
+      <h2>Offene Anträge</h2>
+      <div data-pending class="list"></div>
+    </section>
+
+    <section class="card">
+      <h2>Team – Resturlaub <span data-jahr></span></h2>
+      <div data-team class="list"></div>
+    </section>
+  </template>
+
+  <?!= include('javascript'); ?>
+</body>
+</html>

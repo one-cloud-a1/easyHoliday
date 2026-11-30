@@ -1,0 +1,318 @@
+<script>
+  // ---- Server-Aufruf als Promise (google.script.run) --------------------
+  function call(fnName) {
+    var args = Array.prototype.slice.call(arguments, 1);
+    return new Promise(function (resolve, reject) {
+      if (!(window.google && google.script && google.script.run)) {
+        reject(new Error('Server nicht erreichbar.'));
+        return;
+      }
+      google.script.run
+        .withSuccessHandler(resolve)
+        .withFailureHandler(function (err) { reject(new Error(err && err.message ? err.message : String(err))); })
+        [fnName].apply(null, args);
+    });
+  }
+
+  // ---- Zustand ----------------------------------------------------------
+  var state = {
+    token: sessionStorage.getItem('ut_token') || null,
+    user: null
+  };
+
+  var app = document.getElementById('app');
+
+  function fromTemplate(id) {
+    var tpl = document.getElementById(id);
+    return tpl.content.cloneNode(true);
+  }
+  function render(node) {
+    app.innerHTML = '';
+    app.appendChild(node);
+  }
+  function setError(scope, msg) {
+    var el = scope.querySelector('[data-error]');
+    if (el) el.textContent = msg || '';
+  }
+  function fmtDate(iso) {
+    if (!iso) return '';
+    var m = String(iso).match(/^(\d{4})-(\d{2})-(\d{2})/);
+    return m ? m[3] + '.' + m[2] + '.' + m[1] : iso;
+  }
+
+  // ---- Views ------------------------------------------------------------
+  function showLogin() {
+    var node = fromTemplate('tpl-login');
+    var form = node.getElementById('login-form');
+    form.addEventListener('submit', function (e) {
+      e.preventDefault();
+      var btn = form.querySelector('button');
+      btn.disabled = true;
+      setError(form, '');
+      var email = form.email.value.trim();
+      var pw = form.password.value;
+      call('apiLogin', email, pw).then(function (res) {
+        state.token = res.token;
+        state.user = res.user;
+        sessionStorage.setItem('ut_token', res.token);
+        if (res.mustChange) showSetPassword(true);
+        else routeAfterLogin();
+      }).catch(function (err) {
+        setError(form, err.message);
+        btn.disabled = false;
+      });
+    });
+    render(node);
+  }
+
+  function showSetPassword(forced) {
+    var node = fromTemplate('tpl-setpw');
+    var form = node.getElementById('setpw-form');
+    if (forced) {
+      node.querySelector('[data-pw-hint]').textContent =
+        'Erstanmeldung: bitte ersetze dein Startpasswort durch ein eigenes.';
+    }
+    form.addEventListener('submit', function (e) {
+      e.preventDefault();
+      setError(form, '');
+      if (form.new1.value !== form.new2.value) {
+        setError(form, 'Die neuen Passwörter stimmen nicht überein.');
+        return;
+      }
+      var btn = form.querySelector('button');
+      btn.disabled = true;
+      call('apiSetPassword', state.token, form.old.value, form.new1.value)
+        .then(function () { routeAfterLogin(); })
+        .catch(function (err) { setError(form, err.message); btn.disabled = false; });
+    });
+    render(node);
+  }
+
+  function routeAfterLogin() {
+    showDashboard();
+  }
+
+  function logout() {
+    var t = state.token;
+    state.token = null; state.user = null;
+    sessionStorage.removeItem('ut_token');
+    if (t) call('apiLogout', t).catch(function () {});
+    showLogin();
+  }
+
+  function wireCommonNav(node) {
+    var out = node.querySelector('[data-logout]');
+    if (out) out.addEventListener('click', logout);
+  }
+
+  function showDashboard() {
+    render(centerLoading());
+    call('apiGetDashboard', state.token).then(function (data) {
+      state.user = data.user;
+      var node = fromTemplate('tpl-dashboard');
+      wireCommonNav(node);
+      node.querySelector('[data-user-name]').textContent = data.user.name || data.user.email;
+      node.querySelector('[data-user-standort]').textContent = data.user.standort ? ' · ' + data.user.standort : '';
+      var b = data.balance;
+      node.querySelector('[data-rest]').textContent = fmtNum(b.resturlaub);
+      node.querySelector('[data-jahr]').textContent = b.jahr;
+      node.querySelector('[data-anspruch]').textContent = fmtNum(b.anspruch);
+      node.querySelector('[data-uebertrag]').textContent = fmtNum(b.uebertrag);
+      node.querySelector('[data-genehmigt]').textContent = fmtNum(b.genehmigt);
+      node.querySelector('[data-offen]').textContent = fmtNum(b.offen);
+      node.querySelector('[data-verfuegbar]').textContent =
+        'Nach Abzug offener Anträge verfügbar: ' + fmtNum(b.verfuegbar) + ' Tage';
+
+      var adminBtn = node.querySelector('[data-nav-admin]');
+      if (data.isAdmin) {
+        adminBtn.hidden = false;
+        adminBtn.addEventListener('click', showAdmin);
+      }
+
+      renderRequestList(node.querySelector('[data-requests]'), data.requests, true);
+      wireRequestForm(node.getElementById('request-form'));
+      render(node);
+    }).catch(handleAuthError);
+  }
+
+  function wireRequestForm(form) {
+    form.addEventListener('submit', function (e) {
+      e.preventDefault();
+      setError(form, '');
+      var btn = form.querySelector('button[type=submit]');
+      btn.disabled = true;
+      call('apiSubmitRequest', state.token,
+        form.von.value, form.bis.value,
+        form.halberStart.checked, form.halberEnde.checked,
+        form.notiz.value
+      ).then(function () { showDashboard(); })
+       .catch(function (err) { setError(form, err.message); btn.disabled = false; });
+    });
+  }
+
+  function renderRequestList(container, requests, ownView) {
+    container.innerHTML = '';
+    if (!requests || requests.length === 0) {
+      var p = document.createElement('div');
+      p.className = 'empty';
+      p.textContent = 'Keine Anträge.';
+      container.appendChild(p);
+      return;
+    }
+    requests.forEach(function (r) {
+      var item = document.createElement('div');
+      item.className = 'item';
+      var meta = document.createElement('div');
+      meta.className = 'meta';
+      var range = document.createElement('span');
+      range.className = 'days';
+      range.textContent = fmtDate(r.von) + ' – ' + fmtDate(r.bis) + '  ·  ' + fmtNum(r.tage) + ' Tg.';
+      var sub = document.createElement('span');
+      sub.className = 'muted';
+      sub.textContent = (ownView && r.name ? '' : (r.name ? r.name + (r.standort ? ' · ' + r.standort : '') : '')) +
+        (r.notiz ? (r.name ? ' · ' : '') + r.notiz : '');
+      meta.appendChild(range);
+      if (sub.textContent) meta.appendChild(sub);
+
+      var right = document.createElement('div');
+      right.className = 'actions';
+      var badge = document.createElement('span');
+      badge.className = 'badge ' + r.status;
+      badge.textContent = r.status;
+      right.appendChild(badge);
+
+      if (ownView && r.status === 'offen') {
+        var cancel = document.createElement('button');
+        cancel.className = 'small danger';
+        cancel.textContent = 'Zurückziehen';
+        cancel.addEventListener('click', function () {
+          cancel.disabled = true;
+          call('apiCancelRequest', state.token, r.id)
+            .then(showDashboard).catch(function (e) { alert(e.message); cancel.disabled = false; });
+        });
+        right.appendChild(cancel);
+      }
+
+      item.appendChild(meta);
+      item.appendChild(right);
+      container.appendChild(item);
+    });
+  }
+
+  // ---- Admin ------------------------------------------------------------
+  function showAdmin() {
+    render(centerLoading());
+    call('apiAdminOverview', state.token).then(function (data) {
+      var node = fromTemplate('tpl-admin');
+      wireCommonNav(node);
+      node.querySelector('[data-nav-dashboard]').addEventListener('click', showDashboard);
+      node.querySelector('[data-jahr]').textContent = data.jahr;
+      renderPending(node.querySelector('[data-pending]'), data.pending);
+      renderTeam(node.querySelector('[data-team]'), data.team);
+      render(node);
+    }).catch(handleAuthError);
+  }
+
+  function renderPending(container, pending) {
+    container.innerHTML = '';
+    if (!pending || pending.length === 0) {
+      container.innerHTML = '<div class="empty">Keine offenen Anträge.</div>';
+      return;
+    }
+    pending.forEach(function (r) {
+      var item = document.createElement('div');
+      item.className = 'item';
+      var meta = document.createElement('div');
+      meta.className = 'meta';
+      var t = document.createElement('span');
+      t.className = 'days';
+      t.textContent = (r.name || r.email) + (r.standort ? ' · ' + r.standort : '');
+      var s = document.createElement('span');
+      s.className = 'muted';
+      s.textContent = fmtDate(r.von) + ' – ' + fmtDate(r.bis) + ' · ' + fmtNum(r.tage) + ' Tg.' +
+        (r.notiz ? ' · ' + r.notiz : '');
+      meta.appendChild(t); meta.appendChild(s);
+
+      var actions = document.createElement('div');
+      actions.className = 'actions';
+      var ok = document.createElement('button');
+      ok.className = 'small ok';
+      ok.textContent = 'Genehmigen';
+      var no = document.createElement('button');
+      no.className = 'small danger';
+      no.textContent = 'Ablehnen';
+      ok.addEventListener('click', function () { decide(r.id, true, actions); });
+      no.addEventListener('click', function () { decide(r.id, false, actions); });
+      actions.appendChild(ok); actions.appendChild(no);
+
+      item.appendChild(meta); item.appendChild(actions);
+      container.appendChild(item);
+    });
+  }
+
+  function decide(id, approve, actions) {
+    Array.prototype.forEach.call(actions.querySelectorAll('button'), function (b) { b.disabled = true; });
+    call('apiDecideRequest', state.token, id, approve, '')
+      .then(showAdmin)
+      .catch(function (e) {
+        alert(e.message);
+        Array.prototype.forEach.call(actions.querySelectorAll('button'), function (b) { b.disabled = false; });
+      });
+  }
+
+  function renderTeam(container, team) {
+    container.innerHTML = '';
+    if (!team || team.length === 0) {
+      container.innerHTML = '<div class="empty">Keine Mitarbeiter.</div>';
+      return;
+    }
+    team.forEach(function (b) {
+      var item = document.createElement('div');
+      item.className = 'item';
+      var meta = document.createElement('div');
+      meta.className = 'meta';
+      var name = document.createElement('span');
+      name.className = 'days';
+      name.textContent = (b.name || b.email) + (b.standort ? ' · ' + b.standort : '');
+      var sub = document.createElement('span');
+      sub.className = 'muted';
+      sub.textContent = 'Anspruch ' + fmtNum(b.anspruch) + ' + Übertrag ' + fmtNum(b.uebertrag) +
+        ' − genehmigt ' + fmtNum(b.genehmigt) + ' · offen ' + fmtNum(b.offen);
+      meta.appendChild(name); meta.appendChild(sub);
+      var rest = document.createElement('div');
+      rest.className = 'days';
+      rest.textContent = fmtNum(b.resturlaub) + ' Tg.';
+      item.appendChild(meta); item.appendChild(rest);
+      container.appendChild(item);
+    });
+  }
+
+  // ---- Helfer -----------------------------------------------------------
+  function centerLoading() {
+    var d = document.createElement('div');
+    d.className = 'center muted';
+    d.textContent = 'Lädt…';
+    return d;
+  }
+  function fmtNum(n) {
+    var v = Number(n) || 0;
+    return (Math.round(v * 10) / 10).toString().replace('.', ',');
+  }
+  function handleAuthError(err) {
+    if (/angemeldet|Sitzung|gefunden|deaktiviert/.test(err.message)) {
+      state.token = null;
+      sessionStorage.removeItem('ut_token');
+      showLogin();
+    } else {
+      app.innerHTML = '<div class="card"><p class="error">' + err.message + '</p>' +
+        '<button class="primary" onclick="location.reload()">Neu laden</button></div>';
+    }
+  }
+
+  // ---- Start ------------------------------------------------------------
+  function boot() {
+    if (state.token) showDashboard();
+    else showLogin();
+  }
+  boot();
+</script>
