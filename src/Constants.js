@@ -69,6 +69,11 @@ var DEFAULT_WORKDAYS = 'Mo,Di,Mi,Do,Fr';
 // und Jahr pauschal so viele Urlaubstage abgezogen:
 var COMPANY_CLOSURE_DEDUCTION = 2;
 
+// E-Mail-Absender. MAIL_FROM wirkt nur, wenn die Adresse im Sendekonto als
+// verifizierter "Senden als"-Alias hinterlegt ist; sonst Standardabsender.
+var MAIL_FROM = 'office@aku1.de';
+var MAIL_NAME = 'Urlaubstool';
+
 // Sicherheit
 var PW_ITERATIONS = 2500;           // Iterationen für neue Passwort-Hashes (Tempo vs. Schutz)
 var PW_LEGACY_ITERATIONS = 20000;   // Annahme für alte, nicht markierte Hashes (Kompatibilität)
