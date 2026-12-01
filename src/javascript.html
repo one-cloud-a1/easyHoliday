@@ -122,7 +122,7 @@
       node.querySelector('[data-offen]').textContent = fmtNum(b.offen);
       node.querySelector('[data-betrieb]').textContent = '−' + fmtNum(b.betriebsschliessung || 0);
       node.querySelector('[data-verfuegbar]').textContent =
-        'Inkl. ' + fmtNum(b.betriebsschliessung || 0) + ' Tagen Betriebsschließung. ' +
+        'Inkl. ' + fmtNum(b.betriebsschliessung || 0) + ' Tagen Betriebsurlaub. ' +
         'Nach Abzug offener Anträge verfügbar: ' + fmtNum(b.verfuegbar) + ' Tage';
 
       var adminBtn = node.querySelector('[data-nav-admin]');
