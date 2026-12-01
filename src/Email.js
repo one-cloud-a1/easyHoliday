@@ -125,24 +125,16 @@ function escapeHtml_(s) {
 }
 
 /**
- * Verschickt die Mail. Versucht zuerst mit abweichendem Absender (MAIL_FROM,
- * nur wirksam als verifizierter Alias) und fällt sonst auf den Standardabsender
- * zurück – in beiden Fällen mit Anzeigename MAIL_NAME.
+ * Verschickt die Mail über das ausführende Firmenkonto, mit Anzeigename
+ * MAIL_NAME und Antwortadresse MAIL_FROM (office@aku1.de).
  */
 function sendMail_(to, subject, textBody, htmlBody) {
-  var base = { name: MAIL_NAME, replyTo: MAIL_FROM };
-  if (htmlBody) base.htmlBody = htmlBody;
+  var opts = { name: MAIL_NAME, replyTo: MAIL_FROM };
+  if (htmlBody) opts.htmlBody = htmlBody;
   try {
-    var withFrom = {};
-    for (var k in base) withFrom[k] = base[k];
-    withFrom.from = MAIL_FROM;
-    MailApp.sendEmail(to, subject, textBody, withFrom);
+    MailApp.sendEmail(to, subject, textBody, opts);
   } catch (e) {
-    try {
-      MailApp.sendEmail(to, subject, textBody, base);
-    } catch (e2) {
-      Logger.log('E-Mail fehlgeschlagen: ' + e2);
-    }
+    Logger.log('E-Mail fehlgeschlagen: ' + e);
   }
 }
 
