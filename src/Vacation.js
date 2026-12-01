@@ -139,6 +139,46 @@ function computeBalance_(employee, year, allRequests, holidayIndex) {
   };
 }
 
+/** Vergleichsschlüssel eines Standorts (Groß-/Kleinschreibung egal). */
+function standortKey_(standort) {
+  return String(standort || '').trim().toLowerCase();
+}
+
+/**
+ * Prüft standortbezogen, ob im Zeitraum bereits ein KOLLEGE desselben Standorts
+ * einen aktiven (offenen oder genehmigten) Urlaub hat. Es darf immer nur eine
+ * Person je Standort gleichzeitig im Urlaub sein.
+ */
+function hasColleagueOverlap_(employee, vonIso, bisIso, existingRequests, allEmployees, ignoreId) {
+  var myEmail = String(employee.Email).toLowerCase();
+  var myStandort = standortKey_(employee.Standort);
+
+  // E-Mails der Kollegen am selben Standort (ohne die Person selbst).
+  var colleagues = {};
+  (allEmployees || []).forEach(function (e) {
+    if (!e.Email) return;
+    var email = String(e.Email).toLowerCase();
+    if (email === myEmail) return;
+    if (standortKey_(e.Standort) === myStandort) colleagues[email] = true;
+  });
+
+  var von = dateFromIso_(vonIso).getTime();
+  var bis = dateFromIso_(bisIso).getTime();
+
+  return (existingRequests || []).some(function (r) {
+    var email = String(r.Email).toLowerCase();
+    if (!colleagues[email]) return false;
+    if (ignoreId && String(r.ID) === String(ignoreId)) return false;
+    var status = String(r.Status).toLowerCase();
+    if (status === STATUS_REJECTED || status === STATUS_CANCELLED) return false;
+    var rVon = normalizeDateValue_(r.Von), rBis = normalizeDateValue_(r.Bis);
+    if (!rVon || !rBis) return false;
+    var a = dateFromIso_(rVon).getTime();
+    var b = dateFromIso_(rBis).getTime();
+    return von <= b && a <= bis;
+  });
+}
+
 /** Prüft, ob sich ein neuer Zeitraum mit bestehenden aktiven Anträgen überschneidet. */
 function hasOverlap_(email, vonIso, bisIso, existingRequests, ignoreId) {
   var von = dateFromIso_(vonIso).getTime();

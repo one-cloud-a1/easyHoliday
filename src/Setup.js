@@ -29,7 +29,7 @@ function setupSheets() {
   var emp = book.getSheetByName(SHEET_EMPLOYEES);
   if (emp.getLastRow() < 2) {
     emp.appendRow([
-      'admin@firma.de', 'Verwaltung', 'NRW', ROLE_ADMIN,
+      'admin@firma.de', 'Verwaltung', 'Hoffnungsohr', ROLE_ADMIN,
       30, 0, DEFAULT_WORKDAYS, 'ja', '', '', 'ja'
     ]);
   }

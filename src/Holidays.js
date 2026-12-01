@@ -107,12 +107,23 @@ function buildHolidayIndex_(holidayRows) {
   return index;
 }
 
+/**
+ * Mappt einen Standort auf das Bundesland für die Feiertagssuche.
+ * Geschäftsnamen (Hoffnungsohr/Eifelohr) werden auf NRW/RLP abgebildet;
+ * direkt eingetragene Bundesländer bleiben erhalten.
+ */
+function bundeslandFor_(standort) {
+  var key = String(standort || '').trim().toLowerCase();
+  if (STANDORT_TO_BUNDESLAND[key]) return STANDORT_TO_BUNDESLAND[key];
+  return String(standort || STANDORT_ALL).trim().toUpperCase();
+}
+
 /** Feiertagsfaktor (0, 0.5, 1) für ein Datum und einen Standort. */
 function holidayFactor_(index, iso, standort) {
   var entry = index[iso];
   if (!entry) return 0;
   var all = entry[STANDORT_ALL] || 0;
-  var local = entry[String(standort).toUpperCase()] || 0;
+  var local = entry[bundeslandFor_(standort)] || 0;
   return Math.max(all, local);
 }
 

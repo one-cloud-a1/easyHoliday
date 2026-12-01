@@ -80,7 +80,7 @@ Im Tab **`Mitarbeiter`** je eine Zeile pro Person:
 |--------|-----------|----------|
 | Email | Login-Name | `anna@firma.de` |
 | Name | Anzeigename | `Anna Beispiel` |
-| Standort | `NRW` oder `RLP` | `NRW` |
+| Standort | Geschäftsname: `Hoffnungsohr` (= NRW) oder `Eifelohr` (= RLP) | `Hoffnungsohr` |
 | Rolle | `admin` oder `mitarbeiter` | `mitarbeiter` |
 | Urlaubsanspruch | Tage pro Jahr | `30` |
 | Übertrag | Resttage aus Vorjahr | `5` |
@@ -135,6 +135,13 @@ Offene (beantragte) Tage werden separat ausgewiesen; „verfügbar" zieht sie zu
   abgezogen (Zeile „Betriebsschließung"; änderbar über `COMPANY_CLOSURE_DEDUCTION` in `Constants.js`).
 - **Halbe Tage** am Anfang/Ende eines Antrags sind möglich.
 - Anträge über den **Jahreswechsel** werden pro Kalenderjahr aufgeteilt.
+- **Standort**: Im Mitarbeiter-Tab wird der Geschäftsname eingetragen –
+  `Hoffnungsohr` (= NRW) oder `Eifelohr` (= RLP). Intern bestimmt das Bundesland
+  die Feiertage (Mapping in `Constants.js`, `STANDORT_TO_BUNDESLAND`).
+- **Nur eine Person je Standort gleichzeitig im Urlaub**: Beim Antrag prüft das Tool,
+  ob ein Kollege desselben Standorts im Zeitraum bereits einen offenen oder
+  genehmigten Urlaub hat. Falls ja, wird der Antrag abgelehnt. Mitarbeiter
+  verschiedener Standorte blockieren sich nicht.
 
 ### Überstunden
 

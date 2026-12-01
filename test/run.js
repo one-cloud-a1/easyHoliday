@@ -286,6 +286,56 @@ console.log('Urlaubstool – Tests\n');
   check('genau ein Jahres-Trigger', triggers.length === 1);
 })();
 
+// --- Standort-Mapping & Kollegen-Sperre (Einheit) ---
+(function () {
+  const ctx = loadContext();
+  check('Eifelohr -> RLP', ctx.bundeslandFor_('Eifelohr') === 'RLP');
+  check('Hoffnungsohr -> NRW', ctx.bundeslandFor_('Hoffnungsohr') === 'NRW');
+  check('NRW bleibt NRW', ctx.bundeslandFor_('NRW') === 'NRW');
+  check('Standort case-insensitiv', ctx.bundeslandFor_('eifelohr') === 'RLP');
+
+  const employees = [
+    { Email: 'a@firma.de', Standort: 'Hoffnungsohr' },
+    { Email: 'b@firma.de', Standort: 'Hoffnungsohr' },
+    { Email: 'c@firma.de', Standort: 'Eifelohr' }
+  ];
+  const requests = [
+    { ID: 'r1', Email: 'b@firma.de', Von: '2026-06-15', Bis: '2026-06-19', Status: 'genehmigt' },
+    { ID: 'r2', Email: 'c@firma.de', Von: '2026-06-15', Bis: '2026-06-19', Status: 'genehmigt' },
+    { ID: 'r3', Email: 'b@firma.de', Von: '2026-07-01', Bis: '2026-07-03', Status: 'abgelehnt' }
+  ];
+  const a = employees[0];
+  check('Kollege gleicher Standort überlappt -> gesperrt',
+    ctx.hasColleagueOverlap_(a, '2026-06-17', '2026-06-18', requests, employees));
+  check('gleicher Standort, kein Überlapp -> frei',
+    !ctx.hasColleagueOverlap_(a, '2026-06-22', '2026-06-23', requests, employees));
+  check('anderer Standort blockiert nicht',
+    !ctx.hasColleagueOverlap_(employees[2], '2026-06-16', '2026-06-17', requests, employees));
+  check('abgelehnter Kollegen-Antrag blockiert nicht',
+    !ctx.hasColleagueOverlap_(a, '2026-07-02', '2026-07-02', requests, employees));
+})();
+
+// --- Kollegen-Sperre (API-Ablauf) ---
+(function () {
+  const ctx = loadContext();
+  ctx.setupSheets();
+  ctx.seedHolidays_(2026);
+  addEmployee(ctx, { email: 'a@firma.de', name: 'Anna', standort: 'Hoffnungsohr', password: 'annapass1' });
+  addEmployee(ctx, { email: 'b@firma.de', name: 'Ben', standort: 'Hoffnungsohr', password: 'benpass12' });
+  addEmployee(ctx, { email: 'c@firma.de', name: 'Cem', standort: 'Eifelohr', password: 'cempass12' });
+  const anna = ctx.apiLogin('a@firma.de', 'annapass1');
+  const ben = ctx.apiLogin('b@firma.de', 'benpass12');
+  const cem = ctx.apiLogin('c@firma.de', 'cempass12');
+
+  check('Anna Antrag ok', ctx.apiSubmitRequest(anna.token, '2026-06-15', '2026-06-17', false, false, '').ok);
+  check('gleicher Standort überlappend blockiert',
+    throws(() => ctx.apiSubmitRequest(ben.token, '2026-06-16', '2026-06-18', false, false, '')));
+  check('anderer Standort überlappend erlaubt',
+    ctx.apiSubmitRequest(cem.token, '2026-06-16', '2026-06-18', false, false, '').ok);
+  check('gleicher Standort, anderer Zeitraum ok',
+    ctx.apiSubmitRequest(ben.token, '2026-06-22', '2026-06-24', false, false, '').ok);
+})();
+
 // =========================================================================
 console.log('\n' + passed + ' bestanden, ' + failed + ' fehlgeschlagen.');
 if (failed > 0) {

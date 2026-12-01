@@ -78,6 +78,9 @@ function apiSubmitRequest(token, vonIso, bisIso, halberStart, halberEnde, notiz)
   if (hasOverlap_(emp.Email, von, bis, existing)) {
     throw new Error('Der Zeitraum überschneidet sich mit einem bestehenden Antrag.');
   }
+  if (hasColleagueOverlap_(emp, von, bis, existing, listEmployees_())) {
+    throw new Error('In diesem Zeitraum ist bereits ein Kollege deines Standorts im Urlaub. Bitte einen anderen Zeitraum wählen.');
+  }
 
   var id = 'A' + Date.now() + '-' + Math.floor(Math.random() * 1000);
   var record = {

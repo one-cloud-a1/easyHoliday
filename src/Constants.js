@@ -51,9 +51,14 @@ var OT_ART_MINUS = 'minus';  // Abbau (Freizeitausgleich)
 var ROLE_ADMIN = 'admin';
 var ROLE_USER  = 'mitarbeiter';
 
-// Standorte
+// Standorte: gepflegt wird der Geschäftsname, intern aufs Bundesland gemappt
+// (nur das Bundesland steuert die Feiertage).
 var STANDORT_ALL = 'ALL';
 var STANDORTE = ['NRW', 'RLP'];
+var STANDORT_TO_BUNDESLAND = {
+  'hoffnungsohr': 'NRW',
+  'eifelohr': 'RLP'
+};
 
 // Wochentage (0 = Sonntag ... 6 = Samstag) -> Kürzel
 var WEEKDAY_KEYS = ['So', 'Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa'];
