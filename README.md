@@ -59,7 +59,9 @@ cp .clasp.json.example .clasp.json
 clasp push
 ```
 
-> `clasp push` lädt `appsscript.json` und alles aus `src/` hoch (siehe `.claspignore`).
+> `clasp push` lädt alles aus `src/` hoch (`rootDir` in `.clasp.json` ist `src`), also
+> das Manifest `src/appsscript.json` und die Code-/HTML-Dateien – mit flachen Namen
+> (`index`, `Code`, …), wie Apps Script sie erwartet.
 
 ### 3. Tabs und Feiertage einrichten
 1. Lade das Sheet neu. Es erscheint ein Menü **„Urlaubstool"**.
@@ -178,8 +180,8 @@ Urlaubsdaten sind Beschäftigtendaten.
 ## Projektstruktur
 
 ```
-appsscript.json          Apps-Script-Manifest (Scopes, Web-App-Zugriff)
 src/
+  appsscript.json        Apps-Script-Manifest (Scopes, Web-App-Zugriff)
   Constants.js           Tab-/Spaltennamen, Status, Sicherheitsparameter
   Data.js                Lesen/Schreiben der Sheet-Tabs
   Auth.js                Passwort-Hashing, Sitzungen, Login

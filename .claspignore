@@ -1,4 +1,4 @@
-# Nur der Inhalt von src/ und das Manifest gehören zu Google Apps Script.
-**/**
-!appsscript.json
-!src/**
+# rootDir ist "src" – es werden nur die Dateien darin (flach) hochgeladen:
+# das Manifest appsscript.json und die .js/.html-Dateien.
+# Diese Datei verhindert zusätzlich, dass Projektdateien außerhalb src/ gepusht werden.
+**/node_modules/**
