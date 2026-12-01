@@ -139,9 +139,14 @@ function computeBalance_(employee, year, allRequests, holidayIndex) {
   };
 }
 
-/** Vergleichsschlüssel eines Standorts (Groß-/Kleinschreibung egal). */
+/**
+ * Vergleichsschlüssel eines Standorts für die Kollegen-Sperre.
+ * Gruppiert übers Bundesland, damit z. B. "NRW" und "Hoffnungsohr" als
+ * derselbe Standort gelten. Leerer Standort bleibt eine eigene Gruppe.
+ */
 function standortKey_(standort) {
-  return String(standort || '').trim().toLowerCase();
+  if (!String(standort || '').trim()) return '';
+  return bundeslandFor_(standort);
 }
 
 /**

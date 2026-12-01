@@ -313,6 +313,15 @@ console.log('Urlaubstool – Tests\n');
     !ctx.hasColleagueOverlap_(employees[2], '2026-06-16', '2026-06-17', requests, employees));
   check('abgelehnter Kollegen-Antrag blockiert nicht',
     !ctx.hasColleagueOverlap_(a, '2026-07-02', '2026-07-02', requests, employees));
+
+  // NRW und Hoffnungsohr zählen als derselbe Standort
+  const mixed = [
+    { Email: 'a@firma.de', Standort: 'Hoffnungsohr' },
+    { Email: 'x@firma.de', Standort: 'NRW' }
+  ];
+  const mixedReqs = [{ ID: 'x1', Email: 'x@firma.de', Von: '2026-06-15', Bis: '2026-06-19', Status: 'genehmigt' }];
+  check('NRW == Hoffnungsohr (gleiche Gruppe)',
+    ctx.hasColleagueOverlap_(mixed[0], '2026-06-16', '2026-06-17', mixedReqs, mixed));
 })();
 
 // --- Kollegen-Sperre (API-Ablauf) ---
