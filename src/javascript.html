@@ -120,7 +120,9 @@
       node.querySelector('[data-uebertrag]').textContent = fmtNum(b.uebertrag);
       node.querySelector('[data-genehmigt]').textContent = fmtNum(b.genehmigt);
       node.querySelector('[data-offen]').textContent = fmtNum(b.offen);
+      node.querySelector('[data-betrieb]').textContent = '−' + fmtNum(b.betriebsschliessung || 0);
       node.querySelector('[data-verfuegbar]').textContent =
+        'Inkl. ' + fmtNum(b.betriebsschliessung || 0) + ' Tagen Betriebsschließung. ' +
         'Nach Abzug offener Anträge verfügbar: ' + fmtNum(b.verfuegbar) + ' Tage';
 
       var adminBtn = node.querySelector('[data-nav-admin]');
@@ -131,8 +133,79 @@
 
       renderRequestList(node.querySelector('[data-requests]'), data.requests, true);
       wireRequestForm(node.getElementById('request-form'));
+
+      // Überstunden
+      var ot = data.overtime || { saldo: 0, offenPlus: 0, offenMinus: 0 };
+      node.querySelector('[data-ot-saldo]').textContent = fmtNum(ot.saldo);
+      var otInfo = [];
+      if (ot.offenPlus) otInfo.push(fmtNum(ot.offenPlus) + ' Std. gemeldet, offen');
+      if (ot.offenMinus) otInfo.push(fmtNum(ot.offenMinus) + ' Std. Abbau beantragt');
+      node.querySelector('[data-ot-offen]').textContent = otInfo.join(' · ');
+      renderOvertimeList(node.querySelector('[data-overtime]'), data.overtimeEntries, true);
+      wireOvertimeForm(node.getElementById('overtime-form'));
+
       render(node);
     }).catch(handleAuthError);
+  }
+
+  function wireOvertimeForm(form) {
+    form.addEventListener('submit', function (e) {
+      e.preventDefault();
+      setError(form, '');
+      var btn = form.querySelector('button[type=submit]');
+      btn.disabled = true;
+      call('apiReportOvertime', state.token,
+        form.datum.value, form.stunden.value, form.art.value, form.notiz.value
+      ).then(function () { showDashboard(); })
+       .catch(function (err) { setError(form, err.message); btn.disabled = false; });
+    });
+  }
+
+  function renderOvertimeList(container, entries, ownView) {
+    container.innerHTML = '';
+    if (!entries || entries.length === 0) {
+      container.innerHTML = '<div class="empty">Keine Überstunden-Einträge.</div>';
+      return;
+    }
+    entries.forEach(function (o) {
+      var item = document.createElement('div');
+      item.className = 'item';
+      var meta = document.createElement('div');
+      meta.className = 'meta';
+      var head = document.createElement('span');
+      head.className = 'days';
+      var vorz = o.art === 'minus' ? '−' : '+';
+      head.textContent = (o.name ? o.name + ' · ' : '') + fmtDate(o.datum) + '  ·  ' +
+        vorz + fmtNum(o.stunden) + ' Std.';
+      meta.appendChild(head);
+      var sub = document.createElement('span');
+      sub.className = 'muted';
+      sub.textContent = (o.art === 'minus' ? 'Abbau' : 'geleistet') + (o.notiz ? ' · ' + o.notiz : '');
+      meta.appendChild(sub);
+
+      var right = document.createElement('div');
+      right.className = 'actions';
+      var badge = document.createElement('span');
+      badge.className = 'badge ' + (o.status === 'bestätigt' ? 'genehmigt' : (o.status === 'offen' ? 'offen' : 'abgelehnt'));
+      badge.textContent = o.status;
+      right.appendChild(badge);
+
+      if (ownView && o.status === 'offen') {
+        var cancel = document.createElement('button');
+        cancel.className = 'small danger';
+        cancel.textContent = 'Zurückziehen';
+        cancel.addEventListener('click', function () {
+          cancel.disabled = true;
+          call('apiCancelOvertime', state.token, o.id)
+            .then(showDashboard).catch(function (e) { alert(e.message); cancel.disabled = false; });
+        });
+        right.appendChild(cancel);
+      }
+
+      item.appendChild(meta);
+      item.appendChild(right);
+      container.appendChild(item);
+    });
   }
 
   function wireRequestForm(form) {
@@ -208,9 +281,79 @@
       node.querySelector('[data-nav-dashboard]').addEventListener('click', showDashboard);
       node.querySelector('[data-jahr]').textContent = data.jahr;
       renderPending(node.querySelector('[data-pending]'), data.pending);
+      renderOvertimePending(node.querySelector('[data-ot-pending]'), data.overtimePending);
       renderTeam(node.querySelector('[data-team]'), data.team);
+      renderOvertimeTeam(node.querySelector('[data-ot-team]'), data.overtimeTeam);
       render(node);
     }).catch(handleAuthError);
+  }
+
+  function renderOvertimePending(container, pending) {
+    container.innerHTML = '';
+    if (!pending || pending.length === 0) {
+      container.innerHTML = '<div class="empty">Keine offenen Meldungen.</div>';
+      return;
+    }
+    pending.forEach(function (o) {
+      var item = document.createElement('div');
+      item.className = 'item';
+      var meta = document.createElement('div');
+      meta.className = 'meta';
+      var t = document.createElement('span');
+      t.className = 'days';
+      var vorz = o.art === 'minus' ? '−' : '+';
+      t.textContent = (o.name || o.email) + ' · ' + vorz + fmtNum(o.stunden) + ' Std.';
+      var s = document.createElement('span');
+      s.className = 'muted';
+      s.textContent = fmtDate(o.datum) + ' · ' + (o.art === 'minus' ? 'Abbau' : 'geleistet') +
+        (o.notiz ? ' · ' + o.notiz : '');
+      meta.appendChild(t); meta.appendChild(s);
+
+      var actions = document.createElement('div');
+      actions.className = 'actions';
+      var ok = document.createElement('button');
+      ok.className = 'small ok';
+      ok.textContent = 'Bestätigen';
+      var no = document.createElement('button');
+      no.className = 'small danger';
+      no.textContent = 'Ablehnen';
+      ok.addEventListener('click', function () { decideOvertime(o.id, true, actions); });
+      no.addEventListener('click', function () { decideOvertime(o.id, false, actions); });
+      actions.appendChild(ok); actions.appendChild(no);
+
+      item.appendChild(meta); item.appendChild(actions);
+      container.appendChild(item);
+    });
+  }
+
+  function decideOvertime(id, approve, actions) {
+    Array.prototype.forEach.call(actions.querySelectorAll('button'), function (b) { b.disabled = true; });
+    call('apiDecideOvertime', state.token, id, approve, '')
+      .then(showAdmin)
+      .catch(function (e) {
+        alert(e.message);
+        Array.prototype.forEach.call(actions.querySelectorAll('button'), function (b) { b.disabled = false; });
+      });
+  }
+
+  function renderOvertimeTeam(container, team) {
+    container.innerHTML = '';
+    if (!team || team.length === 0) {
+      container.innerHTML = '<div class="empty">Keine Mitarbeiter.</div>';
+      return;
+    }
+    team.forEach(function (o) {
+      var item = document.createElement('div');
+      item.className = 'item';
+      var name = document.createElement('span');
+      name.className = 'days';
+      name.textContent = o.name || o.email;
+      var saldo = document.createElement('div');
+      saldo.className = 'days';
+      saldo.textContent = fmtNum(o.saldo) + ' Std.';
+      item.appendChild(name); item.appendChild(saldo);
+      container.appendChild(item);
+    });
   }
 
   function renderPending(container, pending) {

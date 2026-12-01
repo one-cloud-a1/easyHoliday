@@ -63,6 +63,34 @@ function computeGermanHolidays_(year) {
 }
 
 /**
+ * Firmenfreie Tage (für alle Standorte frei): Heiligabend, Silvester und die
+ * beweglichen Karnevalstage Weiberfastnacht und Rosenmontag.
+ * Faktor 1 = ganztags frei (wird bei Urlaub nicht als Arbeitstag gezählt).
+ */
+function computeCompanyFreeDays_(year) {
+  var easter = easterSunday_(year);
+  return [
+    { Datum: year + '-12-24', Name: 'Heiligabend', Standort: STANDORT_ALL, Faktor: 1 },
+    { Datum: year + '-12-31', Name: 'Silvester', Standort: STANDORT_ALL, Faktor: 1 },
+    { Datum: addDaysIso_(easter, -52), Name: 'Weiberfastnacht', Standort: STANDORT_ALL, Faktor: 1 },
+    { Datum: addDaysIso_(easter, -48), Name: 'Rosenmontag', Standort: STANDORT_ALL, Faktor: 1 }
+  ];
+}
+
+/** Alle automatisch befüllbaren freien Tage eines Jahres (gesetzlich + firmenfrei). */
+function computeAllFreeDays_(year) {
+  return computeGermanHolidays_(year).concat(computeCompanyFreeDays_(year));
+}
+
+/** Zahl robust lesen: akzeptiert 0.5 und 0,5, Zahl oder Text. Fallback bei Unsinn. */
+function parseFactor_(value) {
+  if (value === '' || value === null || value === undefined) return 1;
+  if (typeof value === 'number') return isNaN(value) ? 1 : value;
+  var n = Number(String(value).trim().replace(',', '.'));
+  return isNaN(n) ? 1 : n;
+}
+
+/**
  * Baut aus dem Feiertags-Tab einen Index { 'yyyy-mm-dd': { NRW:faktor, RLP:faktor, ALL:faktor } }.
  * Nimmt den höchsten Faktor, falls mehrere Einträge auf denselben Tag fallen.
  */
@@ -72,8 +100,7 @@ function buildHolidayIndex_(holidayRows) {
     var iso = normalizeDateValue_(row.Datum);
     if (!iso) return;
     var standort = String(row.Standort || STANDORT_ALL).trim().toUpperCase() || STANDORT_ALL;
-    var faktor = row.Faktor === '' || row.Faktor === null || row.Faktor === undefined ? 1 : Number(row.Faktor);
-    if (isNaN(faktor)) faktor = 1;
+    var faktor = parseFactor_(row.Faktor);
     if (!index[iso]) index[iso] = {};
     index[iso][standort] = Math.max(index[iso][standort] || 0, faktor);
   });

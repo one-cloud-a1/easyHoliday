@@ -1,0 +1,398 @@
+<title>easyHoliday einrichten</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&family=JetBrains+Mono:wght@400;500&display=swap">
+<style>
+  /* Layout: schmale Lesespalte, nummerierte Schritte als vertikale Abfolge */
+  :root {
+    --bg: #f5f6f8;
+    --surface: #ffffff;
+    --ink: #1b2430;
+    --muted: #5b6676;
+    --line: #e3e7ee;
+    --accent: #2f54eb;
+    --accent-soft: #e8edff;
+    --ok: #157347;
+    --ok-soft: #e2f3e9;
+    --warn: #9a6700;
+    --warn-soft: #fcf3dc;
+    --code-bg: #0f1726;
+    --code-ink: #e8edf6;
+    --font-display: "Space Grotesk", "Segoe UI", system-ui, sans-serif;
+    --font-body: "Inter", system-ui, -apple-system, sans-serif;
+    --font-mono: "JetBrains Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #0e1420;
+      --surface: #161d2b;
+      --ink: #e9edf4;
+      --muted: #9aa6b6;
+      --line: #27303f;
+      --accent: #7b96ff;
+      --accent-soft: #1d2740;
+      --ok: #5bd48a;
+      --ok-soft: #152a1f;
+      --warn: #e7bf6a;
+      --warn-soft: #2c2512;
+      --code-bg: #0a1020;
+      --code-ink: #e8edf6;
+      color-scheme: dark;
+    }
+  }
+  :root[data-theme="dark"] {
+    --bg: #0e1420;
+    --surface: #161d2b;
+    --ink: #e9edf4;
+    --muted: #9aa6b6;
+    --line: #27303f;
+    --accent: #7b96ff;
+    --accent-soft: #1d2740;
+    --ok: #5bd48a;
+    --ok-soft: #152a1f;
+    --warn: #e7bf6a;
+    --warn-soft: #2c2512;
+    --code-bg: #0a1020;
+    --code-ink: #e8edf6;
+    color-scheme: dark;
+  }
+  * { box-sizing: border-box; }
+  body {
+    background: var(--bg);
+    color: var(--ink);
+    font-family: var(--font-body);
+    line-height: 1.6;
+  }
+  .wrap {
+    max-width: 760px;
+    margin: 0 auto;
+    padding-inline: max(18px, env(safe-area-inset-left, 0px)) ;
+    padding-right: max(18px, env(safe-area-inset-right, 0px));
+    padding-block: 28px 64px;
+  }
+  .hero {
+    margin-top: calc(-1 * env(safe-area-inset-top, 0px));
+    padding-top: calc(env(safe-area-inset-top, 0px) + 40px);
+    padding-bottom: 34px;
+    background: linear-gradient(135deg, var(--accent) 0%, #1b3bd4 100%);
+    color: #fff;
+  }
+  .hero .inner {
+    max-width: 760px; margin: 0 auto;
+    padding-inline: max(18px, env(safe-area-inset-left, 0px)) max(18px, env(safe-area-inset-right, 0px));
+  }
+  .hero .kicker {
+    text-transform: uppercase; letter-spacing: .14em; font-size: .72rem;
+    font-weight: 600; opacity: .85; margin: 0 0 10px;
+  }
+  .hero h1 {
+    font-family: var(--font-display);
+    font-size: clamp(1.9rem, 5vw, 2.7rem);
+    line-height: 1.05; margin: 0 0 12px; text-wrap: balance; font-weight: 700;
+  }
+  .hero p { margin: 0; max-width: 46ch; opacity: .95; }
+  .hero .repo {
+    display: inline-flex; align-items: center; gap: 8px; margin-top: 18px;
+    font-family: var(--font-mono); font-size: .82rem;
+    background: rgba(255,255,255,.16); padding: 6px 12px; border-radius: 8px;
+  }
+
+  h2 { font-family: var(--font-display); font-weight: 600; }
+  .meta-row {
+    display: flex; flex-wrap: wrap; gap: 10px 20px; margin: 22px 0 8px;
+    font-size: .88rem; color: var(--muted);
+  }
+  .meta-row b { color: var(--ink); font-weight: 600; }
+
+  .step {
+    display: grid;
+    grid-template-columns: 44px 1fr;
+    gap: 16px;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    padding: 20px;
+    margin-top: 16px;
+  }
+  .step > .num {
+    width: 36px; height: 36px; border-radius: 10px;
+    background: var(--accent-soft); color: var(--accent);
+    font-family: var(--font-display); font-weight: 700; font-size: 1.05rem;
+    display: flex; align-items: center; justify-content: center;
+  }
+  .step .body { min-width: 0; }
+  .step h2 { margin: 2px 0 6px; font-size: 1.18rem; }
+  .step .lead { margin: 0 0 12px; color: var(--muted); font-size: .92rem; }
+  .step ol, .step ul { margin: 10px 0; padding-left: 20px; }
+  .step li { margin: 6px 0; }
+  .step li::marker { color: var(--muted); }
+
+  pre {
+    position: relative;
+    background: var(--code-bg); color: var(--code-ink);
+    border-radius: 10px; padding: 14px 44px 14px 14px; margin: 12px 0;
+    overflow-x: auto; font-family: var(--font-mono); font-size: .84rem; line-height: 1.5;
+  }
+  pre code { white-space: pre; }
+  .copy {
+    position: absolute; top: 8px; right: 8px;
+    border: 1px solid rgba(255,255,255,.22); background: rgba(255,255,255,.08);
+    color: var(--code-ink); border-radius: 7px; padding: 4px 9px;
+    font-family: var(--font-body); font-size: .74rem; cursor: pointer;
+  }
+  .copy:hover { background: rgba(255,255,255,.18); }
+  .copy.done { color: #9af5bf; border-color: #2f7d50; }
+
+  code.inline {
+    font-family: var(--font-mono); font-size: .85em;
+    background: var(--accent-soft); color: var(--accent);
+    padding: 1px 6px; border-radius: 5px;
+  }
+
+  .note, .warn {
+    border-radius: 10px; padding: 12px 14px; margin: 12px 0; font-size: .88rem;
+    border: 1px solid transparent;
+  }
+  .note { background: var(--ok-soft); border-color: color-mix(in srgb, var(--ok) 30%, transparent); }
+  .warn { background: var(--warn-soft); border-color: color-mix(in srgb, var(--warn) 35%, transparent); }
+  .note b, .warn b { font-weight: 600; }
+
+  .tbl-scroll { overflow-x: auto; margin: 12px 0; }
+  table { border-collapse: collapse; width: 100%; font-size: .86rem; min-width: 440px; }
+  th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { font-weight: 600; color: var(--muted); font-size: .78rem; text-transform: uppercase; letter-spacing: .04em; }
+  td code { font-family: var(--font-mono); font-size: .85em; }
+
+  .check { display: flex; gap: 10px; align-items: flex-start; margin: 8px 0; }
+  .check input { margin-top: 5px; width: 16px; height: 16px; accent-color: var(--accent); flex: none; }
+  .check label { font-size: .92rem; }
+
+  .divider { display: flex; align-items: center; gap: 12px; margin: 34px 0 6px; color: var(--muted); }
+  .divider::before, .divider::after { content: ""; height: 1px; background: var(--line); flex: 1; }
+  .divider span { font-family: var(--font-display); font-size: .8rem; text-transform: uppercase; letter-spacing: .1em; }
+
+  footer { margin-top: 40px; font-size: .84rem; color: var(--muted); }
+  a { color: var(--accent); }
+</style>
+
+<header class="hero">
+  <div class="inner">
+    <p class="kicker">Urlaubstool · Erst-Setup bei Google</p>
+    <h1>easyHoliday einrichten</h1>
+    <p>Vom Git-Repo zur laufenden Web-App unter dem Firmenkonto — in acht Schritten, rund 20 Minuten.</p>
+    <div class="repo">github.com/one-cloud-a1/easyHoliday</div>
+  </div>
+</header>
+
+<div class="wrap">
+
+  <div class="meta-row">
+    <span><b>Variante A:</b> Google Apps Script + Google Sheet</span>
+    <span><b>Login:</b> eigene E-Mail + Passwort, ohne Google-Konto</span>
+    <span><b>Dauer:</b> ca. 20 Min.</span>
+  </div>
+
+  <div class="note">
+    <b>Alles passiert im Firmen-Google-Konto.</b> Das ist das eine Konto, unter dem die App
+    später läuft und die E-Mails verschickt. Melde dich dafür zuerst in Google damit an.
+  </div>
+
+  <div class="warn">
+    <b>Voraussetzungen:</b> Zugang zum Firmen-Google-Konto und ein Rechner mit
+    <code class="inline">node</code> und <code class="inline">git</code>. Alles Weitere installierst du in Schritt&nbsp;2.
+  </div>
+
+  <!-- 1 -->
+  <section class="step">
+    <div class="num">1</div>
+    <div class="body">
+      <h2>Google Sheet anlegen &amp; Script-ID holen</h2>
+      <p class="lead">Das Sheet ist der Datenspeicher; das daran gebundene Script wird die App.</p>
+      <ol>
+        <li>Im <b>Firmenkonto</b> bei Google anmelden und ein neues <b>Google&nbsp;Sheet</b> erstellen (z.&nbsp;B. „Urlaub").</li>
+        <li>Dieses Sheet <b>mit niemandem</b> teilen außer der Verwaltung — Urlaubsdaten sind Beschäftigtendaten.</li>
+        <li>Im Sheet <b>Erweiterungen → Apps Script</b> öffnen. Das erzeugt ein gebundenes Script-Projekt.</li>
+        <li>Dort auf <b>Projekteinstellungen</b> (Zahnrad) gehen und die <b>Script-ID</b> kopieren — die brauchst du in Schritt&nbsp;3.</li>
+      </ol>
+    </div>
+  </section>
+
+  <!-- 2 -->
+  <section class="step">
+    <div class="num">2</div>
+    <div class="body">
+      <h2>clasp installieren &amp; anmelden</h2>
+      <p class="lead"><code class="inline">clasp</code> ist Googles Kommandozeilen-Tool, das deinen Code zum Script-Projekt hochlädt.</p>
+      <pre><code>npm install -g @google/clasp</code><button class="copy" type="button">Kopieren</button></pre>
+      <p>Einmalig im Browser mit dem <b>Firmenkonto</b> anmelden:</p>
+      <pre><code>clasp login</code><button class="copy" type="button">Kopieren</button></pre>
+      <div class="note">Melde dich bei <code class="inline">clasp login</code> mit <b>demselben</b> Konto an, dem auch das Sheet gehört.</div>
+    </div>
+  </section>
+
+  <!-- 3 -->
+  <section class="step">
+    <div class="num">3</div>
+    <div class="body">
+      <h2>Repo holen &amp; Code hochladen</h2>
+      <p class="lead">Repo klonen, Script-ID eintragen, hochladen.</p>
+      <pre><code>git clone https://github.com/one-cloud-a1/easyHoliday.git
+cd easyHoliday</code><button class="copy" type="button">Kopieren</button></pre>
+      <p>Die Vorlage für die clasp-Konfiguration kopieren:</p>
+      <pre><code>cp .clasp.json.example .clasp.json</code><button class="copy" type="button">Kopieren</button></pre>
+      <p>In <code class="inline">.clasp.json</code> den Platzhalter durch deine <b>Script-ID</b> aus Schritt&nbsp;1 ersetzen. Dann hochladen:</p>
+      <pre><code>clasp push</code><button class="copy" type="button">Kopieren</button></pre>
+      <div class="note"><code class="inline">clasp push</code> lädt <code class="inline">appsscript.json</code> und alles aus <code class="inline">src/</code> hoch. <code class="inline">.clasp.json</code> bleibt lokal (steht in <code class="inline">.gitignore</code>).</div>
+    </div>
+  </section>
+
+  <!-- 4 -->
+  <section class="step">
+    <div class="num">4</div>
+    <div class="body">
+      <h2>Tabs &amp; Feiertage einrichten</h2>
+      <p class="lead">Jetzt wieder im Google Sheet — über das neue Menü.</p>
+      <ol>
+        <li>Das <b>Sheet neu laden</b>. Oben erscheint ein Menü <b>„Urlaubstool"</b>.</li>
+        <li><b>„1. Tabs einrichten"</b> — legt die Tabs <code class="inline">Mitarbeiter</code>, <code class="inline">Anträge</code>, <code class="inline">Feiertage</code>, <code class="inline">Saldo</code> an.</li>
+        <li><b>„2. Feiertage NRW/RLP befüllen"</b> — trägt die gesetzlichen Feiertage für dieses und nächstes Jahr ein.</li>
+      </ol>
+      <div class="warn"><b>Heiligabend / Silvester</b> sind keine gesetzlichen Feiertage. Wenn sie als halber freier Tag gelten sollen, im Tab <code class="inline">Feiertage</code> von Hand mit Faktor <code class="inline">0,5</code> eintragen.</div>
+    </div>
+  </section>
+
+  <!-- 5 -->
+  <section class="step">
+    <div class="num">5</div>
+    <div class="body">
+      <h2>Mitarbeiter pflegen</h2>
+      <p class="lead">Im Tab <code class="inline">Mitarbeiter</code> je eine Zeile pro Person.</p>
+      <div class="tbl-scroll">
+        <table>
+          <thead><tr><th>Spalte</th><th>Bedeutung</th><th>Beispiel</th></tr></thead>
+          <tbody>
+            <tr><td>Email</td><td>Login-Name</td><td><code>anna@firma.de</code></td></tr>
+            <tr><td>Name</td><td>Anzeigename</td><td>Anna Beispiel</td></tr>
+            <tr><td>Standort</td><td><code>NRW</code> oder <code>RLP</code></td><td>NRW</td></tr>
+            <tr><td>Rolle</td><td><code>admin</code> oder <code>mitarbeiter</code></td><td>mitarbeiter</td></tr>
+            <tr><td>Urlaubsanspruch</td><td>Tage pro Jahr</td><td>30</td></tr>
+            <tr><td>Übertrag</td><td>Resttage aus Vorjahr</td><td>5</td></tr>
+            <tr><td>Arbeitstage</td><td>Arbeitstage (Teilzeit möglich)</td><td><code>Mo,Di,Mi,Do,Fr</code></td></tr>
+            <tr><td>Aktiv</td><td>Zugang aktiv?</td><td>ja</td></tr>
+            <tr><td>PasswortHash / Salt / PasswortWechseln</td><td><b>vom Tool gesetzt</b> — nicht von Hand ausfüllen</td><td>—</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="warn">Mindestens <b>eine</b> Person braucht die Rolle <code class="inline">admin</code> — sie genehmigt Anträge und bekommt die Antrags-E-Mails.</div>
+    </div>
+  </section>
+
+  <!-- 6 -->
+  <section class="step">
+    <div class="num">6</div>
+    <div class="body">
+      <h2>Startpasswörter erzeugen</h2>
+      <p class="lead">Für jede Mitarbeiterzeile einmalig ein Startpasswort erzeugen.</p>
+      <ol>
+        <li>Die Zeile im Tab <code class="inline">Mitarbeiter</code> markieren.</li>
+        <li>Menü <b>„Urlaubstool" → „Startpasswort für markierte Zeile erzeugen"</b>.</li>
+        <li>Das angezeigte Passwort <b>sicher</b> an die Person weitergeben.</li>
+      </ol>
+      <div class="note">Beim ersten Login muss die Person ihr Startpasswort durch ein <b>eigenes</b> ersetzen. Das Startpasswort wird nur einmal angezeigt.</div>
+    </div>
+  </section>
+
+  <!-- 7 -->
+  <section class="step">
+    <div class="num">7</div>
+    <div class="body">
+      <h2>Web-App veröffentlichen</h2>
+      <p class="lead">Im Apps-Script-Editor die App als Web-App bereitstellen.</p>
+      <ol>
+        <li><b>Bereitstellen → Neue Bereitstellung</b>, Typ <b>Web-App</b>.</li>
+        <li><b>Ausführen als:</b> <i>Ich</i> (das Firmenkonto).</li>
+        <li><b>Zugriff:</b> <i>Jeder</i> — die App prüft selbst E-Mail und Passwort.</li>
+        <li>Beim ersten Mal die angeforderten <b>Berechtigungen bestätigen</b> (Sheet lesen/schreiben, E-Mails senden).</li>
+        <li>Die angezeigte <b>Web-App-URL</b> ist der Link für die Mitarbeiter.</li>
+      </ol>
+    </div>
+  </section>
+
+  <!-- 8 -->
+  <section class="step">
+    <div class="num">8</div>
+    <div class="body">
+      <h2>Testen &amp; Link verteilen</h2>
+      <p class="lead">Einmal den ganzen Ablauf durchspielen, bevor du den Link herausgibst.</p>
+      <ol>
+        <li>Web-App-URL öffnen, mit einem Startpasswort anmelden, eigenes Passwort setzen.</li>
+        <li>Resturlaub prüfen, einen Testantrag stellen.</li>
+        <li>Als <code class="inline">admin</code> anmelden → der Antrag erscheint unter „Offene Anträge"; genehmigen.</li>
+        <li>Prüfen, dass die Benachrichtigungs-E-Mail ankommt.</li>
+      </ol>
+      <div class="note">Danach den Link an die Mitarbeiter verteilen — am besten gleich mit ihrem persönlichen Startpasswort.</div>
+    </div>
+  </section>
+
+  <div class="divider"><span>Optional</span></div>
+
+  <section class="step">
+    <div class="num">+</div>
+    <div class="body">
+      <h2>Automatisch deployen (GitHub Action)</h2>
+      <p class="lead">Damit jeder Push auf <code class="inline">main</code> den Code automatisch zu Google lädt.</p>
+      <p>Im Repo unter <b>Settings → Secrets and variables → Actions</b> zwei Secrets anlegen:</p>
+      <ul>
+        <li><code class="inline">CLASP_RC</code> — der Inhalt deiner lokalen <code class="inline">~/.clasprc.json</code> (nach <code class="inline">clasp login</code>).</li>
+        <li><code class="inline">SCRIPT_ID</code> — die Script-ID aus Schritt&nbsp;1.</li>
+      </ul>
+      <div class="note">Die Action (<code class="inline">.github/workflows/deploy.yml</code>) führt zuerst die Tests aus und pusht nur, wenn sie grün sind.</div>
+    </div>
+  </section>
+
+  <div class="divider"><span>Checkliste</span></div>
+
+  <section class="step">
+    <div class="num">✓</div>
+    <div class="body">
+      <h2>Habe ich an alles gedacht?</h2>
+      <div class="check"><input type="checkbox" id="c1"><label for="c1">Sheet nur mit der Verwaltung geteilt</label></div>
+      <div class="check"><input type="checkbox" id="c2"><label for="c2">Code mit <code class="inline">clasp push</code> hochgeladen</label></div>
+      <div class="check"><input type="checkbox" id="c3"><label for="c3">Tabs angelegt und Feiertage befüllt</label></div>
+      <div class="check"><input type="checkbox" id="c4"><label for="c4">Alle Mitarbeiter eingetragen, mindestens ein <code class="inline">admin</code></label></div>
+      <div class="check"><input type="checkbox" id="c5"><label for="c5">Startpasswörter erzeugt und sicher verteilt</label></div>
+      <div class="check"><input type="checkbox" id="c6"><label for="c6">Web-App veröffentlicht (Ausführen als: Ich · Zugriff: Jeder)</label></div>
+      <div class="check"><input type="checkbox" id="c7"><label for="c7">Ablauf einmal getestet (Antrag → Genehmigung → E-Mail)</label></div>
+    </div>
+  </section>
+
+  <div class="warn" style="margin-top:28px">
+    <b>Datenschutz:</b> Mit einem normalen <code class="inline">@gmail.com</code>-Konto gibt es keinen Auftragsverarbeitungsvertrag (AVV) mit Google. Für den Echtbetrieb ist ein <b>Google-Workspace</b>-Konto nötig — dort den AVV abschließen. Bei Krankmeldungen nur Zeiträume speichern, niemals Gründe.
+  </div>
+
+  <footer>
+    Vollständige Referenz und Berechnungslogik stehen im <code class="inline">README.md</code> des Repos.
+    Tests: <code class="inline">npm test</code> · Lokale Oberflächen-Vorschau: <code class="inline">npm run preview</code>.
+  </footer>
+
+</div>
+
+<script>
+  document.querySelectorAll('.copy').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      var pre = btn.closest('pre');
+      var code = pre ? pre.querySelector('code') : null;
+      var text = code ? code.innerText : '';
+      function done() { btn.textContent = 'Kopiert'; btn.classList.add('done'); setTimeout(function () { btn.textContent = 'Kopieren'; btn.classList.remove('done'); }, 1600); }
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(done).catch(selectFallback);
+      } else { selectFallback(); }
+      function selectFallback() {
+        try {
+          var r = document.createRange(); r.selectNodeContents(code);
+          var s = window.getSelection(); s.removeAllRanges(); s.addRange(r);
+          done();
+        } catch (e) { /* ignore */ }
+      }
+    });
+  });
+</script>

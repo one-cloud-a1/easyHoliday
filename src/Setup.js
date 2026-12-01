@@ -8,7 +8,8 @@ function onOpen() {
   SpreadsheetApp.getUi()
     .createMenu('Urlaubstool')
     .addItem('1. Tabs einrichten', 'setupSheets')
-    .addItem('2. Feiertage NRW/RLP befüllen', 'seedHolidaysMenu')
+    .addItem('2. Feiertage & freie Tage befüllen', 'seedHolidaysMenu')
+    .addItem('3. Automatische Jahres-Erneuerung aktivieren', 'enableYearlyTrigger')
     .addSeparator()
     .addItem('Startpasswort für markierte Zeile erzeugen', 'generateStartPasswordForSelection')
     .addItem('Saldo-Tab aktualisieren', 'refreshBalanceSheet')
@@ -21,6 +22,7 @@ function setupSheets() {
   ensureSheetWithHeaders_(book, SHEET_EMPLOYEES, EMP_HEADERS);
   ensureSheetWithHeaders_(book, SHEET_REQUESTS, REQ_HEADERS);
   ensureSheetWithHeaders_(book, SHEET_HOLIDAYS, HOL_HEADERS);
+  ensureSheetWithHeaders_(book, SHEET_OVERTIME, OT_HEADERS);
   ensureSheetWithHeaders_(book, SHEET_BALANCE, BAL_HEADERS);
 
   // Beispielzeile für Mitarbeiter, falls leer.
@@ -50,10 +52,14 @@ function ensureSheetWithHeaders_(book, name, headers) {
 function seedHolidaysMenu() {
   var year = new Date().getFullYear();
   var added = seedHolidays_(year) + seedHolidays_(year + 1);
-  toast_(added + ' Feiertage für ' + year + ' und ' + (year + 1) + ' ergänzt.');
+  toast_(added + ' Feiertage/freie Tage für ' + year + ' und ' + (year + 1) + ' ergänzt.');
 }
 
-/** Fügt fehlende gesetzliche Feiertage eines Jahres hinzu. Rückgabe: Anzahl. */
+/**
+ * Fügt fehlende freie Tage eines Jahres hinzu: gesetzliche Feiertage NRW/RLP
+ * sowie die firmenfreien Tage (Heiligabend, Silvester, Weiberfastnacht,
+ * Rosenmontag). Rückgabe: Anzahl der neu ergänzten Zeilen.
+ */
 function seedHolidays_(year) {
   setupSheets();
   var existing = {};
@@ -61,13 +67,36 @@ function seedHolidays_(year) {
     var iso = normalizeDateValue_(h.Datum);
     if (iso) existing[iso + '|' + String(h.Standort).toUpperCase()] = true;
   });
-  var toAdd = computeGermanHolidays_(year).filter(function (h) {
+  var toAdd = computeAllFreeDays_(year).filter(function (h) {
     return !existing[h.Datum + '|' + h.Standort];
   });
   toAdd.forEach(function (h) {
     appendRow_(SHEET_HOLIDAYS, HOL_HEADERS, h);
   });
   return toAdd.length;
+}
+
+/**
+ * Aktiviert einen jährlichen Zeit-Trigger, der die freien Tage für das
+ * laufende und das nächste Jahr automatisch ergänzt. Idempotent.
+ */
+function enableYearlyTrigger() {
+  var exists = ScriptApp.getProjectTriggers().some(function (t) {
+    return t.getHandlerFunction() === 'annualSeed_';
+  });
+  if (!exists) {
+    ScriptApp.newTrigger('annualSeed_')
+      .timeBased().onMonthDay(1).atHour(3).create();
+  }
+  annualSeed_();
+  toast_('Automatische Jahres-Erneuerung ist aktiv. Feiertage werden künftig von selbst ergänzt.');
+}
+
+/** Vom Zeit-Trigger aufgerufen: ergänzt freie Tage für dieses und nächstes Jahr. */
+function annualSeed_() {
+  var year = new Date().getFullYear();
+  seedHolidays_(year);
+  seedHolidays_(year + 1);
 }
 
 /**
@@ -122,12 +151,19 @@ function refreshBalanceSheet() {
   var sheet = getSheet_(SHEET_BALANCE);
   var holidayIndex = buildHolidayIndex_(listHolidays_());
   var requests = listRequests_();
+  var overtime = listOvertime_();
   var rows = [];
   listEmployees_().forEach(function (emp) {
     if (!emp.Email) return;
     var b = computeBalance_(emp, year, requests, holidayIndex);
-    rows.push([b.email, b.name, b.jahr, b.anspruch, b.uebertrag, b.genehmigt, b.offen, b.resturlaub]);
+    var ot = computeOvertimeBalance_(b.email, overtime);
+    rows.push([
+      b.email, b.name, b.jahr, b.anspruch, b.uebertrag,
+      b.genehmigt, b.offen, b.betriebsschliessung, b.resturlaub, ot.saldo
+    ]);
   });
+  // Überschrift sicherstellen (falls der Saldo-Tab aus einer früheren Version stammt).
+  sheet.getRange(1, 1, 1, BAL_HEADERS.length).setValues([BAL_HEADERS]).setFontWeight('bold');
   // Alles unter der Überschrift leeren und neu schreiben.
   if (sheet.getLastRow() > 1) {
     sheet.getRange(2, 1, sheet.getLastRow() - 1, BAL_HEADERS.length).clearContent();

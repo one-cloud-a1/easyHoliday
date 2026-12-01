@@ -52,6 +52,43 @@ function notifyEmployeeDecision_(employee, req, approved) {
   sendMail_(String(employee.Email).trim(), subject, lines.join('\n'));
 }
 
+/** Benachrichtigt die Verwaltung über eine neue Überstunden-Meldung. */
+function notifyAdminsNewOvertime_(employee, row) {
+  var recipients = adminEmails_();
+  if (recipients.length === 0) return;
+  var istAbbau = String(row.Art).toLowerCase() === OT_ART_MINUS;
+  var subject = 'Überstunden ' + (istAbbau ? '– Abbau beantragt' : 'gemeldet') + ': ' + employee.Name;
+  var lines = [
+    istAbbau ? 'Es liegt ein Antrag auf Überstundenabbau vor.' : 'Es wurden Überstunden gemeldet.',
+    '',
+    'Mitarbeiter: ' + employee.Name,
+    'Datum: ' + formatDe_(row.Datum),
+    'Stunden: ' + row.Stunden + (istAbbau ? ' (Abbau)' : ' (geleistet)'),
+    row.Notiz ? 'Notiz: ' + row.Notiz : null,
+    '',
+    appUrl_() ? 'Zum Bestätigen: ' + appUrl_() : 'Bitte im Urlaubstool bestätigen.'
+  ].filter(function (x) { return x !== null; });
+  sendMail_(recipients.join(','), subject, lines.join('\n'));
+}
+
+/** Benachrichtigt den Mitarbeiter über die Entscheidung zu seiner Überstunden-Meldung. */
+function notifyEmployeeOvertimeDecision_(employee, row, approved) {
+  if (!employee || !employee.Email) return;
+  var istAbbau = String(row.Art).toLowerCase() === OT_ART_MINUS;
+  var was = istAbbau ? 'Überstundenabbau' : 'Überstunden-Meldung';
+  var subject = was + ' ' + (approved ? 'bestätigt' : 'abgelehnt');
+  var lines = [
+    'Hallo ' + (employee.Name || '') + ',',
+    '',
+    'deine ' + was + ' vom ' + formatDe_(row.Datum) + ' über ' + row.Stunden +
+      ' Stunden wurde ' + (approved ? 'bestätigt' : 'abgelehnt') + '.',
+    row.Notiz ? 'Anmerkung: ' + row.Notiz : null,
+    '',
+    appUrl_() ? appUrl_() : ''
+  ].filter(function (x) { return x !== null; });
+  sendMail_(String(employee.Email).trim(), subject, lines.join('\n'));
+}
+
 function sendMail_(to, subject, body) {
   try {
     MailApp.sendEmail(to, subject, body);

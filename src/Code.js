@@ -45,10 +45,19 @@ function apiGetDashboard(token) {
     .map(function (r) { return publicRequest_(r); })
     .sort(byVonDesc_);
 
+  var allOvertime = listOvertime_();
+  var overtime = computeOvertimeBalance_(balance.email, allOvertime);
+  var myOvertime = allOvertime
+    .filter(function (r) { return String(r.Email).toLowerCase() === balance.email; })
+    .map(function (r) { return publicOvertime_(r); })
+    .sort(byDatumDesc_);
+
   return {
     user: publicUser_(emp),
     balance: balance,
     requests: mine,
+    overtime: overtime,
+    overtimeEntries: myOvertime,
     isAdmin: String(emp.Rolle).toLowerCase() === ROLE_ADMIN
   };
 }
@@ -105,6 +114,71 @@ function apiCancelRequest(token, id) {
   return { ok: true };
 }
 
+// --- Überstunden ---------------------------------------------------------
+
+/** Mitarbeiter meldet geleistete Überstunden ('plus') oder beantragt Abbau ('minus'). */
+function apiReportOvertime(token, datumIso, stunden, art, notiz) {
+  var emp = requireAuth_(token);
+  var datum = normalizeDateValue_(datumIso);
+  if (!datum) throw new Error('Bitte ein Datum angeben.');
+  var std = Number(String(stunden).replace(',', '.'));
+  if (isNaN(std) || std <= 0) throw new Error('Bitte eine Stundenzahl größer als 0 angeben.');
+  if (std > 24) throw new Error('Mehr als 24 Stunden pro Meldung sind nicht möglich.');
+  var normArt = String(art).trim().toLowerCase() === OT_ART_MINUS ? OT_ART_MINUS : OT_ART_PLUS;
+
+  var id = 'U' + Date.now() + '-' + Math.floor(Math.random() * 1000);
+  var record = {
+    ID: id,
+    Email: String(emp.Email).toLowerCase(),
+    Datum: datum,
+    Stunden: Math.round(std * 100) / 100,
+    Art: normArt,
+    Status: STATUS_PENDING,
+    Bestätiger: '',
+    Erstellt: new Date(),
+    Entschieden: '',
+    Notiz: notiz ? String(notiz).slice(0, 500) : ''
+  };
+  appendRow_(SHEET_OVERTIME, OT_HEADERS, record);
+  notifyAdminsNewOvertime_(emp, record);
+  return { ok: true, id: id };
+}
+
+/** Eigene, noch offene Überstunden-Meldung zurückziehen. */
+function apiCancelOvertime(token, id) {
+  var emp = requireAuth_(token);
+  var row = findOvertimeById_(id);
+  if (!row) throw new Error('Meldung nicht gefunden.');
+  if (String(row.Email).toLowerCase() !== String(emp.Email).toLowerCase()) {
+    throw new Error('Das ist nicht deine Meldung.');
+  }
+  if (String(row.Status).toLowerCase() !== STATUS_PENDING) {
+    throw new Error('Nur offene Meldungen können zurückgezogen werden.');
+  }
+  setCells_(SHEET_OVERTIME, row._row, { 'Status': STATUS_CANCELLED, 'Entschieden': new Date() });
+  return { ok: true };
+}
+
+/** Admin bestätigt oder lehnt eine Überstunden-Meldung ab. */
+function apiDecideOvertime(token, id, approve, note) {
+  var admin = requireAdmin_(token);
+  var row = findOvertimeById_(id);
+  if (!row) throw new Error('Meldung nicht gefunden.');
+  if (String(row.Status).toLowerCase() !== STATUS_PENDING) {
+    throw new Error('Diese Meldung wurde bereits bearbeitet.');
+  }
+  var newStatus = approve ? STATUS_CONFIRMED : STATUS_REJECTED;
+  setCells_(SHEET_OVERTIME, row._row, {
+    'Status': newStatus,
+    'Bestätiger': String(admin.Email).toLowerCase(),
+    'Entschieden': new Date(),
+    'Notiz': note ? String(note).slice(0, 500) : row.Notiz
+  });
+  var emp = findEmployeeByEmail_(row.Email);
+  notifyEmployeeOvertimeDecision_(emp, findOvertimeById_(id), approve);
+  return { ok: true, status: newStatus };
+}
+
 // --- Admin ---------------------------------------------------------------
 
 /** Team-Übersicht: Salden aller Mitarbeiter + offene Anträge. */
@@ -130,7 +204,27 @@ function apiAdminOverview(token) {
     })
     .sort(byVonAsc_);
 
-  return { jahr: year, team: team, pending: pending };
+  var allOvertime = listOvertime_();
+  var overtimePending = allOvertime
+    .filter(function (r) { return String(r.Status).toLowerCase() === STATUS_PENDING; })
+    .map(function (r) {
+      var po = publicOvertime_(r);
+      var emp = findEmployeeByEmail_(r.Email);
+      po.name = emp ? emp.Name : r.Email;
+      return po;
+    })
+    .sort(byDatumAsc_);
+
+  var overtimeTeam = employees.map(function (emp) {
+    var b = computeOvertimeBalance_(String(emp.Email).toLowerCase(), allOvertime);
+    b.name = emp.Name;
+    return b;
+  });
+
+  return {
+    jahr: year, team: team, pending: pending,
+    overtimePending: overtimePending, overtimeTeam: overtimeTeam
+  };
 }
 
 /** Antrag genehmigen oder ablehnen. */
@@ -172,3 +266,5 @@ function publicRequest_(r) {
 
 function byVonDesc_(a, b) { return String(b.von).localeCompare(String(a.von)); }
 function byVonAsc_(a, b) { return String(a.von).localeCompare(String(b.von)); }
+function byDatumDesc_(a, b) { return String(b.datum).localeCompare(String(a.datum)); }
+function byDatumAsc_(a, b) { return String(a.datum).localeCompare(String(b.datum)); }

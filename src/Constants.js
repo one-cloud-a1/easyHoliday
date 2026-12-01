@@ -7,6 +7,7 @@
 var SHEET_EMPLOYEES = 'Mitarbeiter';
 var SHEET_REQUESTS  = 'Anträge';
 var SHEET_HOLIDAYS  = 'Feiertage';
+var SHEET_OVERTIME  = 'Überstunden';
 var SHEET_BALANCE   = 'Saldo';
 
 // Spaltenüberschriften (werden beim Setup geschrieben, sind frei lesbar im Sheet)
@@ -24,16 +25,27 @@ var REQ_HEADERS = [
 
 var HOL_HEADERS = ['Datum', 'Name', 'Standort', 'Faktor'];
 
-var BAL_HEADERS = [
-  'Email', 'Name', 'Jahr', 'Anspruch', 'Übertrag',
-  'Genehmigt', 'Offen', 'Resturlaub'
+// Überstunden: je Zeile eine Meldung. Art 'plus' = geleistet, 'minus' = Abbau.
+var OT_HEADERS = [
+  'ID', 'Email', 'Datum', 'Stunden', 'Art',
+  'Status', 'Bestätiger', 'Erstellt', 'Entschieden', 'Notiz'
 ];
 
-// Status-Werte für Anträge
+var BAL_HEADERS = [
+  'Email', 'Name', 'Jahr', 'Anspruch', 'Übertrag',
+  'Genehmigt', 'Offen', 'Betriebsschließung', 'Resturlaub', 'ÜberstundenSaldo'
+];
+
+// Status-Werte für Anträge und Überstunden-Meldungen
 var STATUS_PENDING   = 'offen';
 var STATUS_APPROVED  = 'genehmigt';
 var STATUS_REJECTED  = 'abgelehnt';
 var STATUS_CANCELLED = 'storniert';
+var STATUS_CONFIRMED = 'bestätigt';   // für bestätigte Überstunden
+
+// Überstunden-Arten
+var OT_ART_PLUS  = 'plus';   // geleistete Überstunden
+var OT_ART_MINUS = 'minus';  // Abbau (Freizeitausgleich)
 
 // Rollen
 var ROLE_ADMIN = 'admin';
@@ -46,6 +58,11 @@ var STANDORTE = ['NRW', 'RLP'];
 // Wochentage (0 = Sonntag ... 6 = Samstag) -> Kürzel
 var WEEKDAY_KEYS = ['So', 'Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa'];
 var DEFAULT_WORKDAYS = 'Mo,Di,Mi,Do,Fr';
+
+// Betriebsschließung: an den firmenfreien Tagen (Heiligabend, Silvester,
+// Weiberfastnacht, Rosenmontag) sind alle frei, dafür werden pro Mitarbeiter
+// und Jahr pauschal so viele Urlaubstage abgezogen:
+var COMPANY_CLOSURE_DEDUCTION = 2;
 
 // Sicherheit
 var PW_ITERATIONS = 20000;          // Iterationen für das Passwort-Hashing

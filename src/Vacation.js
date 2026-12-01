@@ -120,7 +120,8 @@ function computeBalance_(employee, year, allRequests, holidayIndex) {
 
   genehmigt = round1_(genehmigt);
   offen = round1_(offen);
-  var resturlaub = round1_(anspruch + uebertrag - genehmigt);
+  var closure = Number(COMPANY_CLOSURE_DEDUCTION) || 0;
+  var resturlaub = round1_(anspruch + uebertrag - genehmigt - closure);
   var verfuegbar = round1_(resturlaub - offen);
 
   return {
@@ -132,6 +133,7 @@ function computeBalance_(employee, year, allRequests, holidayIndex) {
     uebertrag: uebertrag,
     genehmigt: genehmigt,
     offen: offen,
+    betriebsschliessung: closure,
     resturlaub: resturlaub,
     verfuegbar: verfuegbar
   };

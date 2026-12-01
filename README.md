@@ -6,11 +6,14 @@ E-Mail und eigenem Passwort** an – **ohne Google-Konto**. Es gibt nur **ein**
 Google-Konto (das der Firma), unter dem die App läuft.
 
 - Kein Server, kein Hosting, keine Datenbank – alles läuft bei Google.
-- Jeder Mitarbeiter sieht als Erstes seinen **Resturlaub**.
-- Feiertage (NRW/RLP), Teilzeit-Arbeitstage, halbe Tage und Anträge über den
-  Jahreswechsel rechnet das Tool selbst.
-- Die Verwaltung genehmigt/lehnt Anträge in der App ab und bekommt bei jedem
-  neuen Antrag eine E-Mail.
+- Jeder Mitarbeiter sieht als Erstes seinen **Resturlaub** und seinen **Überstunden-Saldo**.
+- Feiertage (NRW/RLP), **firmenfreie Tage** (Heiligabend, Silvester, Weiberfastnacht,
+  Rosenmontag), Teilzeit-Arbeitstage, halbe Tage und Anträge über den Jahreswechsel
+  rechnet das Tool selbst. Die Feiertagstabelle **erneuert sich automatisch** jedes Jahr.
+- **Überstunden**: Mitarbeiter melden geleistete Stunden oder beantragen Abbau,
+  die Verwaltung bestätigt – alles mit E-Mail-Benachrichtigung.
+- Die Verwaltung genehmigt/lehnt Urlaubsanträge und Überstunden in der App ab und
+  bekommt bei jedem neuen Vorgang eine E-Mail.
 - Der Code liegt in Git und wird mit `clasp` zu Google geladen.
 
 ---
@@ -19,8 +22,8 @@ Google-Konto (das der Firma), unter dem die App läuft.
 
 | Rolle | Kann … |
 |-------|--------|
-| **Mitarbeiter** | anmelden, Resturlaub sehen, Urlaub beantragen, offene Anträge zurückziehen |
-| **Verwaltung (admin)** | zusätzlich alle Anträge genehmigen/ablehnen und den Resturlaub des ganzen Teams sehen |
+| **Mitarbeiter** | anmelden, Rest­urlaub & Überstunden-Saldo sehen, Urlaub beantragen, Überstunden/Abbau melden, offene Vorgänge zurückziehen |
+| **Verwaltung (admin)** | zusätzlich alle Urlaubsanträge und Überstunden-Meldungen genehmigen/bestätigen und Resturlaub & Überstunden des ganzen Teams sehen |
 
 Anspruch, Übertrag und Mitarbeiter pflegst du direkt im Google Sheet. Startpasswörter
 erzeugst du über das Menü **„Urlaubstool"** im Sheet; beim ersten Login legt der
@@ -61,9 +64,12 @@ clasp push
 ### 3. Tabs und Feiertage einrichten
 1. Lade das Sheet neu. Es erscheint ein Menü **„Urlaubstool"**.
 2. **„1. Tabs einrichten"** anklicken → legt die Tabs `Mitarbeiter`, `Anträge`,
-   `Feiertage`, `Saldo` an (mit einer Beispiel-Admin-Zeile).
-3. **„2. Feiertage NRW/RLP befüllen"** → trägt die gesetzlichen Feiertage für dieses
-   und nächstes Jahr ein.
+   `Feiertage`, `Überstunden`, `Saldo` an (mit einer Beispiel-Admin-Zeile).
+3. **„2. Feiertage & freie Tage befüllen"** → trägt die gesetzlichen Feiertage **und**
+   die firmenfreien Tage (Heiligabend, Silvester, Weiberfastnacht, Rosenmontag) für
+   dieses und nächstes Jahr ein.
+4. **„3. Automatische Jahres-Erneuerung aktivieren"** → richtet einen Zeit-Trigger ein,
+   der die freien Tage künftig jedes Jahr von selbst ergänzt (einmal bestätigen).
 
 ### 4. Mitarbeiter pflegen
 Im Tab **`Mitarbeiter`** je eine Zeile pro Person:
@@ -113,18 +119,28 @@ Die Action führt vorher die Tests aus und pusht nur, wenn sie grün sind.
 ## Berechnung des Resturlaubs
 
 ```
-Resturlaub = Urlaubsanspruch + Übertrag − genehmigte Tage (des Jahres)
+Resturlaub = Urlaubsanspruch + Übertrag − genehmigte Tage − Betriebsschließung (2)
 ```
 
 Offene (beantragte) Tage werden separat ausgewiesen; „verfügbar" zieht sie zusätzlich ab.
 
 - Nur **Arbeitstage** laut Spalte `Arbeitstage` zählen (Teilzeit wird berücksichtigt).
-- **Feiertage** aus dem Tab `Feiertage` reduzieren die Tage (Faktor `1` = ganzer,
-  `0,5` = halber Feiertag). NRW und RLP haben denselben gesetzlichen Satz.
-- **Heiligabend / Silvester** sind keine gesetzlichen Feiertage. Wenn sie als halber
-  freier Tag gelten sollen, im Tab `Feiertage` von Hand mit Faktor `0,5` eintragen.
+- **Feiertage & freie Tage** aus dem Tab `Feiertage` reduzieren die Tage (Faktor `1` =
+  ganzer, `0,5` = halber Tag). Der Faktor darf als `0,5` **oder** `0.5` eingetragen werden.
+  NRW und RLP haben denselben gesetzlichen Satz.
+- **Firmenfreie Tage**: Heiligabend, Silvester, Weiberfastnacht und Rosenmontag sind
+  ganztags frei (Faktor 1). Dafür werden pro Mitarbeiter und Jahr **pauschal 2 Urlaubstage**
+  abgezogen (Zeile „Betriebsschließung"; änderbar über `COMPANY_CLOSURE_DEDUCTION` in `Constants.js`).
 - **Halbe Tage** am Anfang/Ende eines Antrags sind möglich.
 - Anträge über den **Jahreswechsel** werden pro Kalenderjahr aufgeteilt.
+
+### Überstunden
+
+- Mitarbeiter melden **geleistete Stunden** (`+`) oder beantragen **Abbau** (`−`).
+  Beides muss die Verwaltung bestätigen; erst dann zählt es in den Saldo.
+- **Saldo = Summe bestätigter Stunden − bestätigter Abbau.** Er wird dem Mitarbeiter
+  angezeigt und steht im Saldo-Tab (Spalte `ÜberstundenSaldo`).
+- Alle Vorgänge stehen im Tab `Überstunden` und lösen eine E-Mail an die Verwaltung aus.
 
 ---
 
@@ -134,7 +150,7 @@ Die gesamte Server-Logik ist ohne Google testbar (ein In-Memory-Nachbau der
 Google-Dienste):
 
 ```bash
-npm test     # node test/run.js  – aktuell 50 Prüfungen
+npm test     # node test/run.js  – aktuell 76 Prüfungen
 ```
 
 Die Oberfläche lokal ansehen (Demodaten, echter Client-Code, Mock-Server):
@@ -167,10 +183,11 @@ src/
   Constants.js           Tab-/Spaltennamen, Status, Sicherheitsparameter
   Data.js                Lesen/Schreiben der Sheet-Tabs
   Auth.js                Passwort-Hashing, Sitzungen, Login
-  Holidays.js            Feiertage NRW/RLP, Oster-Berechnung
+  Holidays.js            Feiertage NRW/RLP + firmenfreie Tage, Oster-Berechnung
   Vacation.js            Tageszählung, Saldo, Überschneidungen
+  Overtime.js            Überstunden: Meldungen, Abbau, Saldo
   Email.js               Benachrichtigungen an Verwaltung/Mitarbeiter
-  Setup.js               Menü im Sheet: Tabs, Feiertage, Startpasswörter, Saldo
+  Setup.js               Menü im Sheet: Tabs, Feiertage, Startpasswörter, Saldo, Jahres-Trigger
   Code.js                Web-App-Einstieg (doGet) und API (google.script.run)
   index.html             Oberfläche (Templates)
   styles.html            CSS

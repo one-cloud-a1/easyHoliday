@@ -134,7 +134,20 @@ function makeEnv() {
   const sentMails = [];
   const MailApp = { sendEmail(to, subject, body) { sentMails.push({ to, subject, body }); } };
 
-  const ScriptApp = { getService() { return { getUrl() { return 'https://example.test/exec'; } }; } };
+  const _triggers = [];
+  const ScriptApp = {
+    getService() { return { getUrl() { return 'https://example.test/exec'; } }; },
+    getProjectTriggers() { return _triggers.slice(); },
+    newTrigger(fn) {
+      const builder = {
+        timeBased() { return builder; },
+        onMonthDay() { return builder; },
+        atHour() { return builder; },
+        create() { _triggers.push({ getHandlerFunction() { return fn; } }); return {}; }
+      };
+      return builder;
+    }
+  };
   const Logger = { log() {} };
 
   return {

@@ -70,6 +70,7 @@
         <div><span data-uebertrag>–</span><small>Übertrag</small></div>
         <div><span data-genehmigt>–</span><small>Genehmigt</small></div>
         <div><span data-offen>–</span><small>Offen</small></div>
+        <div><span data-betrieb>–</span><small>Betriebsschl.</small></div>
       </div>
       <p class="muted" data-verfuegbar></p>
     </section>
@@ -97,6 +98,40 @@
       <h2>Meine Anträge</h2>
       <div data-requests class="list"></div>
     </section>
+
+    <section class="hero card">
+      <div class="big" data-ot-saldo>–</div>
+      <div class="muted">Überstunden-Saldo (Stunden)</div>
+      <p class="muted" data-ot-offen></p>
+    </section>
+
+    <section class="card">
+      <h2>Überstunden melden / Abbau beantragen</h2>
+      <form id="overtime-form" class="grid">
+        <label>Datum
+          <input type="date" name="datum" required>
+        </label>
+        <label>Stunden
+          <input type="number" name="stunden" step="0.25" min="0.25" required>
+        </label>
+        <label class="full">Art
+          <select name="art">
+            <option value="plus">Überstunden geleistet (+)</option>
+            <option value="minus">Abbau / Freizeitausgleich (−)</option>
+          </select>
+        </label>
+        <label class="full">Notiz (optional)
+          <input type="text" name="notiz" maxlength="200">
+        </label>
+        <p class="error full" data-error></p>
+        <button type="submit" class="primary full">Melden</button>
+      </form>
+    </section>
+
+    <section class="card">
+      <h2>Meine Überstunden</h2>
+      <div data-overtime class="list"></div>
+    </section>
   </template>
 
   <!-- Admin -->
@@ -115,8 +150,18 @@
     </section>
 
     <section class="card">
+      <h2>Offene Überstunden-Meldungen</h2>
+      <div data-ot-pending class="list"></div>
+    </section>
+
+    <section class="card">
       <h2>Team – Resturlaub <span data-jahr></span></h2>
       <div data-team class="list"></div>
+    </section>
+
+    <section class="card">
+      <h2>Team – Überstunden-Saldo</h2>
+      <div data-ot-team class="list"></div>
     </section>
   </template>
 
