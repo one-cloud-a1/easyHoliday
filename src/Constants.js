@@ -65,7 +65,8 @@ var DEFAULT_WORKDAYS = 'Mo,Di,Mi,Do,Fr';
 var COMPANY_CLOSURE_DEDUCTION = 2;
 
 // Sicherheit
-var PW_ITERATIONS = 20000;          // Iterationen für das Passwort-Hashing
+var PW_ITERATIONS = 2500;           // Iterationen für neue Passwort-Hashes (Tempo vs. Schutz)
+var PW_LEGACY_ITERATIONS = 20000;   // Annahme für alte, nicht markierte Hashes (Kompatibilität)
 var SESSION_TTL_SECONDS = 8 * 3600; // Gültigkeit einer Sitzung: 8 Stunden
 var SESSION_PREFIX = 'sess_';
 var MIN_PASSWORD_LENGTH = 8;

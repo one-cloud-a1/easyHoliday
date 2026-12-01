@@ -40,7 +40,7 @@ function throws(fn) { try { fn(); return false; } catch (e) { return true; } }
 // Legt einen Mitarbeiter mit gesetztem Passwort an.
 function addEmployee(ctx, o) {
   const salt = ctx.randomSalt_();
-  const hash = ctx.hashPassword_(o.password || 'start123', salt);
+  const hash = ctx.storedHash_(o.password || 'start123', salt);
   ctx.appendRow_(ctx.SHEET_EMPLOYEES, ctx.EMP_HEADERS, {
     Email: o.email, Name: o.name, Standort: o.standort || 'NRW', Rolle: o.rolle || 'mitarbeiter',
     Urlaubsanspruch: o.anspruch != null ? o.anspruch : 30, 'Übertrag': o.uebertrag != null ? o.uebertrag : 0,
@@ -169,8 +169,15 @@ console.log('Urlaubstool – Tests\n');
   const h1 = ctx.hashPassword_('geheim123', salt);
   const h2 = ctx.hashPassword_('geheim123', salt);
   check('Hash deterministisch', h1 === h2);
-  check('verifyPassword korrekt', ctx.verifyPassword_('geheim123', salt, h1));
-  check('verifyPassword falsch', !ctx.verifyPassword_('falsch', salt, h1));
+  // Neues Format: storedHash_ trägt die Rundenzahl als Präfix
+  const stored = ctx.storedHash_('geheim123', salt);
+  check('storedHash_ hat Rundenzahl-Präfix', /^\d+\$/.test(stored));
+  check('verifyPassword gegen neues Format', ctx.verifyPassword_('geheim123', salt, stored));
+  check('verifyPassword falsch (neues Format)', !ctx.verifyPassword_('falsch', salt, stored));
+  // Alter, nicht markierter Hash (20000 Runden) muss weiter erkannt werden
+  const legacy = ctx.hashPassword_('altpass99', salt, 20000);
+  check('alter Hash ohne Präfix verifiziert', ctx.verifyPassword_('altpass99', salt, legacy));
+  check('alter Hash falsches Passwort', !ctx.verifyPassword_('xxx', salt, legacy));
 
   ctx.setupSheets();
   addEmployee(ctx, { email: 'anna@firma.de', name: 'Anna', password: 'start123' });

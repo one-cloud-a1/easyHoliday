@@ -123,7 +123,7 @@ function generateStartPasswordForSelection() {
   }
   var password = generateReadablePassword_();
   var salt = randomSalt_();
-  var hash = hashPassword_(password, salt);
+  var hash = storedHash_(password, salt);
   setCells_(SHEET_EMPLOYEES, row, {
     'Salt': salt, 'PasswortHash': hash, 'PasswortWechseln': 'ja'
   });

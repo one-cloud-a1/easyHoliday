@@ -37,10 +37,30 @@ function constantTimeEquals_(a, b) {
   return diff === 0;
 }
 
+/**
+ * Zu speichernder Hash im Format "<iterationen>$<base64>". So kann die
+ * Rundenzahl später geändert werden, ohne bestehende Passwörter zu brechen.
+ */
+function storedHash_(password, salt) {
+  return PW_ITERATIONS + '$' + hashPassword_(password, salt, PW_ITERATIONS);
+}
+
+/**
+ * Prüft ein Passwort gegen einen gespeicherten Hash.
+ * Neue Hashes tragen ihre Rundenzahl als Präfix; alte (ohne '$') werden mit
+ * der früheren Rundenzahl (PW_LEGACY_ITERATIONS) geprüft.
+ */
 function verifyPassword_(password, salt, expectedHash) {
   if (!salt || !expectedHash) return false;
-  var actual = hashPassword_(password, salt);
-  return constantTimeEquals_(actual, expectedHash);
+  var stored = String(expectedHash);
+  var iters = PW_LEGACY_ITERATIONS;
+  var hash = stored;
+  var sep = stored.indexOf('$');
+  if (sep > 0) {
+    iters = parseInt(stored.slice(0, sep), 10) || PW_LEGACY_ITERATIONS;
+    hash = stored.slice(sep + 1);
+  }
+  return constantTimeEquals_(hashPassword_(password, salt, iters), hash);
 }
 
 function validatePasswordStrength_(password) {
@@ -142,11 +162,11 @@ function doSetPassword_(token, oldPassword, newPassword) {
     throw new Error('Das bisherige Passwort ist falsch.');
   }
   validatePasswordStrength_(newPassword);
-  if (constantTimeEquals_(hashPassword_(newPassword, emp.Salt), emp.PasswortHash)) {
+  if (verifyPassword_(newPassword, emp.Salt, emp.PasswortHash)) {
     throw new Error('Bitte wähle ein anderes als das bisherige Passwort.');
   }
   var salt = randomSalt_();
-  var hash = hashPassword_(newPassword, salt);
+  var hash = storedHash_(newPassword, salt);
   setCells_(SHEET_EMPLOYEES, emp._row, {
     'Salt': salt, 'PasswortHash': hash, 'PasswortWechseln': 'nein'
   });
