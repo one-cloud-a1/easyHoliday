@@ -30,6 +30,9 @@ function notifyAdminsNewRequest_(employee, req) {
     'Tage: ' + req.Tage + (halb.length ? ' (' + halb.join(', ') + ')' : '')
   ];
   if (req.Notiz) lines.push('Notiz: ' + req.Notiz);
+  var b = currentBalance_(employee);
+  lines.push('Resturlaub ' + b.jahr + ': ' + nd_(b.resturlaub) + ' Tage' +
+    (b.offen ? ' · offen (inkl. dieses Antrags): ' + nd_(b.offen) : '') + '.');
   composeAndSend_(recipients.join(','), 'Neuer Urlaubsantrag: ' + employee.Name,
     'Neuer Urlaubsantrag', lines, appUrl_(), 'Antrag ansehen');
 }
@@ -43,6 +46,9 @@ function notifyEmployeeDecision_(employee, req, approved) {
       ' wurde ' + (approved ? 'genehmigt' : 'abgelehnt') + '.'
   ];
   if (req.Notiz) lines.push('Anmerkung: ' + req.Notiz);
+  var b = currentBalance_(employee);
+  lines.push('Dein Resturlaub ' + b.jahr + ': ' + nd_(b.resturlaub) + ' Tage' +
+    (b.offen ? ' · noch offen: ' + nd_(b.offen) + ' Tage' : '') + '.');
   composeAndSend_(String(employee.Email).trim(), 'Urlaubsantrag ' + (approved ? 'genehmigt' : 'abgelehnt'),
     'Urlaubsantrag ' + (approved ? 'genehmigt' : 'abgelehnt'), lines, appUrl_(), 'Zum Urlaubstool');
 }
@@ -124,7 +130,7 @@ function escapeHtml_(s) {
  * zurück – in beiden Fällen mit Anzeigename MAIL_NAME.
  */
 function sendMail_(to, subject, textBody, htmlBody) {
-  var base = { name: MAIL_NAME };
+  var base = { name: MAIL_NAME, replyTo: MAIL_FROM };
   if (htmlBody) base.htmlBody = htmlBody;
   try {
     var withFrom = {};
@@ -145,4 +151,16 @@ function formatDe_(value) {
   if (!iso) return String(value);
   var m = iso.match(/^(\d{4})-(\d{2})-(\d{2})$/);
   return m ? m[3] + '.' + m[2] + '.' + m[1] : iso;
+}
+
+/** Aktueller Jahressaldo eines Mitarbeiters (für die Resturlaub-Zeile in Mails). */
+function currentBalance_(employee) {
+  var year = new Date().getFullYear();
+  var idx = buildHolidayIndex_(listHolidays_());
+  return computeBalance_(employee, year, listRequests_(), idx);
+}
+
+/** Zahl mit deutschem Dezimalkomma (max. 1 Nachkommastelle). */
+function nd_(n) {
+  return String(Math.round((Number(n) || 0) * 10) / 10).replace('.', ',');
 }
