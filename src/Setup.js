@@ -13,6 +13,9 @@ function onOpen() {
     .addSeparator()
     .addItem('Startpasswort für markierte Zeile erzeugen', 'generateStartPasswordForSelection')
     .addItem('Saldo-Tab aktualisieren', 'refreshBalanceSheet')
+    .addSeparator()
+    .addItem('Backup jetzt erstellen', 'backupNowMenu')
+    .addItem('Automatisches wöchentliches Backup aktivieren', 'enableWeeklyBackup')
     .addToUi();
 }
 
@@ -172,6 +175,68 @@ function refreshBalanceSheet() {
     sheet.getRange(2, 1, rows.length, BAL_HEADERS.length).setValues(rows);
   }
   toast_('Saldo für ' + rows.length + ' Mitarbeiter aktualisiert (Jahr ' + year + ').');
+}
+
+// --- Backup ---------------------------------------------------------------
+
+var BACKUP_FOLDER_NAME = 'easyHoliday Backups';
+var BACKUP_KEEP = 12; // so viele jüngste Backups werden behalten
+
+/** Erstellt sofort eine datierte Kopie der Tabelle im Backup-Ordner. */
+function backupNow_() {
+  var book = ss_();
+  var file = DriveApp.getFileById(book.getId());
+  var folder = getOrCreateBackupFolder_();
+  var tz = book.getSpreadsheetTimeZone() || 'Europe/Berlin';
+  var stamp = Utilities.formatDate(new Date(), tz, 'yyyy-MM-dd_HH-mm-ss');
+  var copy = file.makeCopy('Urlaub Backup ' + stamp, folder);
+  pruneBackups_(folder);
+  return copy.getUrl();
+}
+
+function getOrCreateBackupFolder_() {
+  var it = DriveApp.getFoldersByName(BACKUP_FOLDER_NAME);
+  if (it.hasNext()) return it.next();
+  return DriveApp.createFolder(BACKUP_FOLDER_NAME);
+}
+
+/** Behält nur die BACKUP_KEEP jüngsten Backups, ältere wandern in den Papierkorb. */
+function pruneBackups_(folder) {
+  var files = [];
+  var it = folder.getFiles();
+  while (it.hasNext()) files.push(it.next());
+  files.sort(function (a, b) {
+    return b.getDateCreated().getTime() - a.getDateCreated().getTime();
+  });
+  for (var i = BACKUP_KEEP; i < files.length; i++) {
+    files[i].setTrashed(true);
+  }
+}
+
+/** Menüpunkt: Backup sofort erstellen und Link anzeigen. */
+function backupNowMenu() {
+  var url = backupNow_();
+  SpreadsheetApp.getUi().alert('Backup erstellt. Es liegt im Google-Drive-Ordner "' +
+    BACKUP_FOLDER_NAME + '".\n\n' + url);
+}
+
+/** Aktiviert einen wöchentlichen Backup-Trigger (montags) und sichert sofort. */
+function enableWeeklyBackup() {
+  var exists = ScriptApp.getProjectTriggers().some(function (t) {
+    return t.getHandlerFunction() === 'weeklyBackup_';
+  });
+  if (!exists) {
+    ScriptApp.newTrigger('weeklyBackup_')
+      .timeBased().onWeekDay(ScriptApp.WeekDay.MONDAY).atHour(2).create();
+  }
+  backupNow_();
+  SpreadsheetApp.getUi().alert('Automatisches wöchentliches Backup ist aktiv (montags). ' +
+    'Ein erstes Backup wurde eben erstellt und liegt im Ordner "' + BACKUP_FOLDER_NAME + '".');
+}
+
+/** Vom Zeit-Trigger aufgerufen. */
+function weeklyBackup_() {
+  backupNow_();
 }
 
 function toast_(msg) {

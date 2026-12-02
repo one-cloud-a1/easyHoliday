@@ -281,6 +281,7 @@
       node.querySelector('[data-nav-dashboard]').addEventListener('click', showDashboard);
       node.querySelector('[data-jahr]').textContent = data.jahr;
       renderPending(node.querySelector('[data-pending]'), data.pending);
+      renderApproved(node.querySelector('[data-approved]'), data.approved);
       renderOvertimePending(node.querySelector('[data-ot-pending]'), data.overtimePending);
       renderTeam(node.querySelector('[data-team]'), data.team);
       renderOvertimeTeam(node.querySelector('[data-ot-team]'), data.overtimeTeam);
@@ -396,6 +397,54 @@
   function decide(id, approve, actions) {
     Array.prototype.forEach.call(actions.querySelectorAll('button'), function (b) { b.disabled = true; });
     call('apiDecideRequest', state.token, id, approve, '')
+      .then(showAdmin)
+      .catch(function (e) {
+        alert(e.message);
+        Array.prototype.forEach.call(actions.querySelectorAll('button'), function (b) { b.disabled = false; });
+      });
+  }
+
+  function renderApproved(container, approved) {
+    container.innerHTML = '';
+    if (!approved || approved.length === 0) {
+      container.innerHTML = '<div class="empty">Kein anstehender genehmigter Urlaub.</div>';
+      return;
+    }
+    approved.forEach(function (r) {
+      var item = document.createElement('div');
+      item.className = 'item';
+      var meta = document.createElement('div');
+      meta.className = 'meta';
+      var t = document.createElement('span');
+      t.className = 'days';
+      t.textContent = (r.name || r.email) + (r.standort ? ' · ' + r.standort : '');
+      var s = document.createElement('span');
+      s.className = 'muted';
+      s.textContent = fmtDate(r.von) + ' – ' + fmtDate(r.bis) + ' · ' + fmtNum(r.tage) + ' Tg.' +
+        (r.notiz ? ' · ' + r.notiz : '');
+      meta.appendChild(t); meta.appendChild(s);
+
+      var actions = document.createElement('div');
+      actions.className = 'actions';
+      var storno = document.createElement('button');
+      storno.className = 'small danger';
+      storno.textContent = 'Stornieren';
+      storno.addEventListener('click', function () { cancelApproved(r, actions); });
+      actions.appendChild(storno);
+
+      item.appendChild(meta); item.appendChild(actions);
+      container.appendChild(item);
+    });
+  }
+
+  function cancelApproved(r, actions) {
+    if (!confirm('Genehmigten Urlaub von ' + (r.name || r.email) + ' (' +
+        fmtDate(r.von) + ' – ' + fmtDate(r.bis) + ') wirklich stornieren? ' +
+        'Die Tage werden wieder gutgeschrieben und der Mitarbeiter wird benachrichtigt.')) {
+      return;
+    }
+    Array.prototype.forEach.call(actions.querySelectorAll('button'), function (b) { b.disabled = true; });
+    call('apiCancelApprovedRequest', state.token, r.id, '')
       .then(showAdmin)
       .catch(function (e) {
         alert(e.message);

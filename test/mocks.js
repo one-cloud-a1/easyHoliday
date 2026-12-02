@@ -90,6 +90,8 @@ function makeEnv() {
         getSheetByName(n) { return sheets[n] || null; },
         insertSheet(n) { sheets[n] = makeSheet(n); if (!activeSheetName) activeSheetName = n; return sheets[n]; },
         getActiveSheet() { return sheets[activeSheetName] || null; },
+        getId() { return 'MAIN_SHEET_ID'; },
+        getSpreadsheetTimeZone() { return 'Europe/Berlin'; },
         toast() {}
       };
     },
@@ -116,7 +118,46 @@ function makeEnv() {
     base64Encode(bytes) {
       return Buffer.from(bytes.map(b => b & 0xff)).toString('base64');
     },
-    getUuid() { return crypto.randomUUID(); }
+    getUuid() { return crypto.randomUUID(); },
+    formatDate(date, tz, fmt) {
+      const p = n => ('0' + n).slice(-2);
+      return date.getFullYear() + '-' + p(date.getMonth() + 1) + '-' + p(date.getDate()) +
+        '_' + p(date.getHours()) + '-' + p(date.getMinutes()) + '-' + p(date.getSeconds());
+    }
+  };
+
+  // --- DriveApp (in-memory) ---
+  let seq = 0;
+  function makeDriveFile(name, folder) {
+    const created = new Date(Date.now() + (seq++));
+    const f = {
+      _folder: folder,
+      getName() { return name; },
+      getUrl() { return 'https://drive.example/' + encodeURIComponent(name); },
+      getDateCreated() { return created; },
+      setTrashed() { if (f._folder) { const i = f._folder._files.indexOf(f); if (i >= 0) f._folder._files.splice(i, 1); } return f; },
+      makeCopy(copyName, destFolder) { const c = makeDriveFile(copyName, destFolder); destFolder._files.push(c); return c; }
+    };
+    return f;
+  }
+  function makeDriveFolder(name) {
+    const files = [];
+    return {
+      _name: name, _files: files,
+      getName() { return name; },
+      getFiles() { let i = 0; return { hasNext() { return i < files.length; }, next() { return files[i++]; } }; }
+    };
+  }
+  const driveFolders = {};
+  const mainDriveFile = makeDriveFile('Urlaub', null);
+  const DriveApp = {
+    getFileById() { return mainDriveFile; },
+    getFoldersByName(n) {
+      const arr = driveFolders[n] ? [driveFolders[n]] : [];
+      let i = 0;
+      return { hasNext() { return i < arr.length; }, next() { return arr[i++]; } };
+    },
+    createFolder(n) { const fo = makeDriveFolder(n); driveFolders[n] = fo; return fo; }
   };
 
   const _props = {};
@@ -136,12 +177,14 @@ function makeEnv() {
 
   const _triggers = [];
   const ScriptApp = {
+    WeekDay: { MONDAY: 'MONDAY', TUESDAY: 'TUESDAY', WEDNESDAY: 'WEDNESDAY', THURSDAY: 'THURSDAY', FRIDAY: 'FRIDAY', SATURDAY: 'SATURDAY', SUNDAY: 'SUNDAY' },
     getService() { return { getUrl() { return 'https://example.test/exec'; } }; },
     getProjectTriggers() { return _triggers.slice(); },
     newTrigger(fn) {
       const builder = {
         timeBased() { return builder; },
         onMonthDay() { return builder; },
+        onWeekDay() { return builder; },
         atHour() { return builder; },
         create() { _triggers.push({ getHandlerFunction() { return fn; } }); return {}; }
       };
@@ -151,7 +194,7 @@ function makeEnv() {
   const Logger = { log() {} };
 
   return {
-    SpreadsheetApp, Utilities, PropertiesService, MailApp, ScriptApp, Logger,
+    SpreadsheetApp, Utilities, PropertiesService, MailApp, ScriptApp, DriveApp, Logger,
     console,
     __sheets: sheets,
     __setActiveSheet(name, row) { activeSheetName = name; if (sheets[name]) sheets[name]._active.row = row || 1; },

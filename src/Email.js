@@ -53,6 +53,21 @@ function notifyEmployeeDecision_(employee, req, approved) {
     'Urlaubsantrag ' + (approved ? 'genehmigt' : 'abgelehnt'), lines, appUrl_(), 'Zum Urlaubstool');
 }
 
+/** Benachrichtigt den Mitarbeiter, dass ein genehmigter Urlaub storniert wurde. */
+function notifyEmployeeCancellation_(employee, req) {
+  if (!employee || !employee.Email) return;
+  var lines = [
+    'Hallo ' + (employee.Name || '') + ',',
+    'dein bereits genehmigter Urlaub für ' + formatDe_(req.Von) + ' bis ' + formatDe_(req.Bis) +
+      ' wurde von der Verwaltung storniert. Die Tage stehen dir wieder zur Verfügung.'
+  ];
+  if (req.Notiz) lines.push('Anmerkung: ' + req.Notiz);
+  var b = currentBalance_(employee);
+  lines.push('Dein Resturlaub ' + b.jahr + ': ' + nd_(b.resturlaub) + ' Tage.');
+  composeAndSend_(String(employee.Email).trim(), 'Urlaub storniert',
+    'Urlaub storniert', lines, appUrl_(), 'Zum Urlaubstool');
+}
+
 /** Benachrichtigt die Verwaltung über eine neue Überstunden-Meldung. */
 function notifyAdminsNewOvertime_(employee, row) {
   var recipients = adminEmails_();

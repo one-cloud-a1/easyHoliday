@@ -207,6 +207,21 @@ function apiAdminOverview(token) {
     })
     .sort(byVonAsc_);
 
+  var todayIso = normalizeDateValue_(new Date());
+  var approved = requests
+    .filter(function (r) {
+      return String(r.Status).toLowerCase() === STATUS_APPROVED &&
+        String(normalizeDateValue_(r.Bis)) >= String(todayIso);
+    })
+    .map(function (r) {
+      var pr = publicRequest_(r);
+      var emp = findEmployeeByEmail_(r.Email);
+      pr.name = emp ? emp.Name : r.Email;
+      pr.standort = emp ? emp.Standort : '';
+      return pr;
+    })
+    .sort(byVonAsc_);
+
   var allOvertime = listOvertime_();
   var overtimePending = allOvertime
     .filter(function (r) { return String(r.Status).toLowerCase() === STATUS_PENDING; })
@@ -225,7 +240,7 @@ function apiAdminOverview(token) {
   });
 
   return {
-    jahr: year, team: team, pending: pending,
+    jahr: year, team: team, pending: pending, approved: approved,
     overtimePending: overtimePending, overtimeTeam: overtimeTeam
   };
 }
@@ -249,6 +264,28 @@ function apiDecideRequest(token, id, approve, note) {
   var updated = findRequestById_(id);
   notifyEmployeeDecision_(emp, updated, approve);
   return { ok: true, status: newStatus };
+}
+
+/**
+ * Admin storniert einen bereits genehmigten Urlaub. Die Tage werden damit
+ * wieder dem Resturlaub gutgeschrieben und der Mitarbeiter wird informiert.
+ */
+function apiCancelApprovedRequest(token, id, note) {
+  var admin = requireAdmin_(token);
+  var req = findRequestById_(id);
+  if (!req) throw new Error('Antrag nicht gefunden.');
+  if (String(req.Status).toLowerCase() !== STATUS_APPROVED) {
+    throw new Error('Nur genehmigter Urlaub kann storniert werden.');
+  }
+  setCells_(SHEET_REQUESTS, req._row, {
+    'Status': STATUS_CANCELLED,
+    'Genehmiger': String(admin.Email).toLowerCase(),
+    'Entschieden': new Date(),
+    'Notiz': note ? String(note).slice(0, 500) : req.Notiz
+  });
+  var emp = findEmployeeByEmail_(req.Email);
+  notifyEmployeeCancellation_(emp, findRequestById_(id));
+  return { ok: true, status: STATUS_CANCELLED };
 }
 
 // --- Helfer --------------------------------------------------------------

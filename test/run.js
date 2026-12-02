@@ -345,6 +345,51 @@ console.log('Urlaubstool – Tests\n');
     ctx.apiSubmitRequest(ben.token, '2026-06-22', '2026-06-24', false, false, '').ok);
 })();
 
+// --- Admin-Storno ---
+(function () {
+  const ctx = loadContext();
+  ctx.setupSheets();
+  addEmployee(ctx, { email: 'chef@firma.de', name: 'Chef', rolle: 'admin', password: 'chefpass1' });
+  addEmployee(ctx, { email: 'ben@firma.de', name: 'Ben', anspruch: 28, password: 'benpass12' });
+  const ben = ctx.apiLogin('ben@firma.de', 'benpass12');
+  const chef = ctx.apiLogin('chef@firma.de', 'chefpass1');
+  const sub = ctx.apiSubmitRequest(ben.token, '2026-12-21', '2026-12-23', false, false, '');
+
+  check('offener Antrag nicht stornierbar', throws(() => ctx.apiCancelApprovedRequest(chef.token, sub.id, '')));
+  check('Nicht-Admin darf nicht stornieren', throws(() => ctx.apiCancelApprovedRequest(ben.token, sub.id, '')));
+
+  ctx.apiDecideRequest(chef.token, sub.id, true, '');
+  const before = ctx.apiAdminOverview(chef.token);
+  check('genehmigter Urlaub erscheint in Übersicht', before.approved.some(r => r.id === sub.id));
+  const balBefore = ctx.apiGetDashboard(ben.token).balance.resturlaub;
+
+  const res = ctx.apiCancelApprovedRequest(chef.token, sub.id, '');
+  check('Storno meldet storniert', res.status === ctx.STATUS_CANCELLED);
+  const balAfter = ctx.apiGetDashboard(ben.token).balance.resturlaub;
+  check('Tage nach Storno gutgeschrieben', balAfter > balBefore);
+  const after = ctx.apiAdminOverview(chef.token);
+  check('stornierter Urlaub weg aus Übersicht', !after.approved.some(r => r.id === sub.id));
+  check('erneuter Storno wirft', throws(() => ctx.apiCancelApprovedRequest(chef.token, sub.id, '')));
+  check('Mitarbeiter über Storno benachrichtigt',
+    ctx.__sentMails.some(m => /storniert/i.test(m.subject) && m.to === 'ben@firma.de'));
+})();
+
+// --- Backup ---
+(function () {
+  const ctx = loadContext();
+  ctx.setupSheets();
+  const url1 = ctx.backupNow_();
+  check('Backup liefert URL', typeof url1 === 'string' && url1.length > 0);
+  for (let i = 0; i < 15; i++) ctx.backupNow_();
+  let count = 0; const it = ctx.getOrCreateBackupFolder_().getFiles();
+  while (it.hasNext()) { it.next(); count++; }
+  check('nur BACKUP_KEEP Backups behalten', count === ctx.BACKUP_KEEP);
+  ctx.enableWeeklyBackup();
+  ctx.enableWeeklyBackup();
+  const tr = ctx.ScriptApp.getProjectTriggers().filter(t => t.getHandlerFunction() === 'weeklyBackup_');
+  check('genau ein Backup-Trigger', tr.length === 1);
+})();
+
 // =========================================================================
 console.log('\n' + passed + ' bestanden, ' + failed + ' fehlgeschlagen.');
 if (failed > 0) {
