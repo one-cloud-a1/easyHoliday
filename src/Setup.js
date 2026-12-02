@@ -28,6 +28,9 @@ function setupSheets() {
   ensureSheetWithHeaders_(book, SHEET_OVERTIME, OT_HEADERS);
   ensureSheetWithHeaders_(book, SHEET_BALANCE, BAL_HEADERS);
 
+  // Bestehende Anträge auf neue Spalten (Name, Standort) bringen.
+  migrateRequestsSheet_();
+
   // Beispielzeile für Mitarbeiter, falls leer.
   var emp = book.getSheetByName(SHEET_EMPLOYEES);
   if (emp.getLastRow() < 2) {
@@ -37,6 +40,47 @@ function setupSheets() {
     ]);
   }
   toast_('Tabs sind eingerichtet. Jetzt Mitarbeiter im Tab "Mitarbeiter" pflegen.');
+}
+
+/**
+ * Bringt den Anträge-Tab auf die aktuelle Spaltenstruktur (REQ_HEADERS).
+ * Ergänzt fehlende Spalten wie Name/Standort, trägt diese für bestehende
+ * Zeilen aus dem Mitarbeiter-Tab nach und erhält alle übrigen Werte.
+ * Idempotent: passt die Struktur schon, passiert nichts.
+ */
+function migrateRequestsSheet_() {
+  var book = ss_();
+  var sheet = book.getSheetByName(SHEET_REQUESTS);
+  if (!sheet) return;
+  var data = readTable_(SHEET_REQUESTS);
+  var cur = data.headers;
+  var matches = cur.length === REQ_HEADERS.length && REQ_HEADERS.every(function (h, i) {
+    return cur[i] === h;
+  });
+  if (matches) return;
+
+  var empByEmail = {};
+  listEmployees_().forEach(function (e) {
+    if (e.Email) empByEmail[String(e.Email).trim().toLowerCase()] = e;
+  });
+  var rows = data.rows.map(function (r) {
+    var emp = empByEmail[String(r.Email).trim().toLowerCase()];
+    return REQ_HEADERS.map(function (h) {
+      if (h === 'Name') return r.Name || (emp ? emp.Name : '');
+      if (h === 'Standort') return r.Standort || (emp ? emp.Standort : '');
+      return Object.prototype.hasOwnProperty.call(r, h) ? r[h] : '';
+    });
+  });
+
+  var wipeCols = Math.max(cur.length, REQ_HEADERS.length);
+  if (sheet.getLastRow() > 0) {
+    sheet.getRange(1, 1, sheet.getLastRow(), wipeCols).clearContent();
+  }
+  sheet.getRange(1, 1, 1, REQ_HEADERS.length).setValues([REQ_HEADERS]).setFontWeight('bold');
+  sheet.setFrozenRows(1);
+  if (rows.length) {
+    sheet.getRange(2, 1, rows.length, REQ_HEADERS.length).setValues(rows);
+  }
 }
 
 function ensureSheetWithHeaders_(book, name, headers) {

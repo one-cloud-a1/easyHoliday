@@ -18,7 +18,7 @@ var EMP_HEADERS = [
 ];
 
 var REQ_HEADERS = [
-  'ID', 'Email', 'Von', 'Bis',
+  'ID', 'Email', 'Name', 'Standort', 'Von', 'Bis',
   'HalberStart', 'HalberEnde', 'Tage',
   'Status', 'Genehmiger', 'Erstellt', 'Entschieden', 'Notiz'
 ];

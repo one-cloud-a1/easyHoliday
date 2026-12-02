@@ -86,6 +86,8 @@ function apiSubmitRequest(token, vonIso, bisIso, halberStart, halberEnde, notiz)
   var record = {
     ID: id,
     Email: String(emp.Email).toLowerCase(),
+    Name: emp.Name || '',
+    Standort: emp.Standort || '',
     Von: von,
     Bis: bis,
     HalberStart: isBoolish_(halberStart) ? 'ja' : 'nein',

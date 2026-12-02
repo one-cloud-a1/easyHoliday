@@ -345,6 +345,34 @@ console.log('Urlaubstool – Tests\n');
     ctx.apiSubmitRequest(ben.token, '2026-06-22', '2026-06-24', false, false, '').ok);
 })();
 
+// --- Migration: Name/Standort in Anträge ---
+(function () {
+  const ctx = loadContext();
+  ctx.setupSheets();
+  addEmployee(ctx, { email: 'ben@firma.de', name: 'Ben', standort: 'Hoffnungsohr', password: 'benpass12' });
+
+  // Alten Anträge-Tab (ohne Name/Standort) simulieren.
+  const sheet = ctx.SpreadsheetApp.getActive().getSheetByName(ctx.SHEET_REQUESTS);
+  const old = ['ID', 'Email', 'Von', 'Bis', 'HalberStart', 'HalberEnde', 'Tage',
+    'Status', 'Genehmiger', 'Erstellt', 'Entschieden', 'Notiz'];
+  sheet.getRange(1, 1, 2, 14).clearContent();
+  sheet.getRange(1, 1, 1, old.length).setValues([old]);
+  sheet.getRange(2, 1, 1, old.length).setValues([[
+    'A1', 'ben@firma.de', '2026-12-21', '2026-12-23', 'nein', 'nein', 3,
+    'genehmigt', 'chef@firma.de', '', '', 'Winter'
+  ]]);
+
+  ctx.migrateRequestsSheet_();
+  const data = ctx.readTable_(ctx.SHEET_REQUESTS);
+  check('Anträge-Header auf neue Struktur migriert',
+    data.headers.length === ctx.REQ_HEADERS.length && data.headers[2] === 'Name' && data.headers[3] === 'Standort');
+  const r = data.rows[0];
+  check('Name aus Mitarbeiter nachgetragen', r.Name === 'Ben');
+  check('Standort aus Mitarbeiter nachgetragen', r.Standort === 'Hoffnungsohr');
+  check('Bestehende Werte bleiben erhalten', String(r.ID) === 'A1' && Number(r.Tage) === 3 && r.Notiz === 'Winter');
+  check('Migration ist idempotent', (ctx.migrateRequestsSheet_(), ctx.readTable_(ctx.SHEET_REQUESTS).rows.length === 1));
+})();
+
 // --- Admin-Storno ---
 (function () {
   const ctx = loadContext();
