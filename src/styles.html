@@ -104,6 +104,37 @@
   .actions { display: flex; gap: 6px; }
   .empty { color: var(--muted); font-size: 0.9rem; padding: 6px 0; }
 
+  /* Monatsübersicht / Standort-Kalender */
+  .cal-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .cal-head h2 { margin: 0; }
+  .cal-nav { display: flex; align-items: center; gap: 8px; }
+  .cal-title { font-weight: 600; min-width: 9.5em; text-align: center; }
+  .cal-nav .small {
+    border: 1px solid var(--line); background: var(--card); color: var(--ink);
+    border-radius: 8px; width: 32px; height: 32px; font-size: 1.1rem; cursor: pointer; line-height: 1;
+  }
+  .cal-nav .small:hover { background: var(--bg); }
+  .cal-hint { margin: 4px 0 12px; }
+  .calendar { display: flex; flex-direction: column; }
+  .cal-row {
+    display: flex; align-items: center; gap: 12px;
+    padding: 5px 8px; border-radius: 8px; border-bottom: 1px solid var(--line);
+  }
+  .cal-row:last-child { border-bottom: none; }
+  .cal-row.weekend { background: #f8fafc; color: var(--muted); }
+  .cal-row.has-vac { background: #eef4ff; }
+  .cal-row.today { outline: 2px solid var(--primary); outline-offset: -2px; }
+  .cal-date { display: flex; align-items: baseline; gap: 6px; width: 64px; flex: none; }
+  .cal-day { font-weight: 600; font-variant-numeric: tabular-nums; }
+  .cal-wd { font-size: 0.8rem; color: var(--muted); }
+  .cal-row.weekend .cal-wd { color: inherit; }
+  .cal-names { display: flex; flex-wrap: wrap; gap: 5px; }
+  .cal-chip {
+    font-size: 0.8rem; font-weight: 600; padding: 2px 9px; border-radius: 999px; white-space: nowrap;
+  }
+  .cal-chip.pending { opacity: 0.6; border: 1px dashed rgba(255,255,255,0.7); }
+  .cal-chip.self { box-shadow: 0 0 0 2px var(--ink); }
+
   @media (max-width: 420px) {
     .grid { grid-template-columns: 1fr; }
     .big { font-size: 3rem; }

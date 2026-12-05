@@ -402,6 +402,36 @@ console.log('Urlaubstool – Tests\n');
     ctx.__sentMails.some(m => /storniert/i.test(m.subject) && m.to === 'ben@firma.de'));
 })();
 
+// --- Standort-Kalender (Monatsübersicht) ---
+(function () {
+  const ctx = loadContext();
+  ctx.setupSheets();
+  addEmployee(ctx, { email: 'chef@firma.de', name: 'Chef', rolle: 'admin', standort: 'Hoffnungsohr', password: 'chefpass1' });
+  addEmployee(ctx, { email: 'a@firma.de', name: 'Anna', standort: 'Hoffnungsohr', password: 'annapass1' });
+  addEmployee(ctx, { email: 'b@firma.de', name: 'Ben', standort: 'Hoffnungsohr', password: 'benpass12' });
+  addEmployee(ctx, { email: 'c@firma.de', name: 'Cem', standort: 'Eifelohr', password: 'cempass12' });
+  const chef = ctx.apiLogin('chef@firma.de', 'chefpass1');
+  const anna = ctx.apiLogin('a@firma.de', 'annapass1');
+  const ben = ctx.apiLogin('b@firma.de', 'benpass12');
+  const cem = ctx.apiLogin('c@firma.de', 'cempass12');
+
+  const ra = ctx.apiSubmitRequest(anna.token, '2027-03-16', '2027-03-18', false, false, '');
+  ctx.apiDecideRequest(chef.token, ra.id, true, '');
+  ctx.apiSubmitRequest(ben.token, '2027-03-23', '2027-03-25', false, false, ''); // bleibt offen
+  const rc = ctx.apiSubmitRequest(cem.token, '2027-03-16', '2027-03-18', false, false, ''); // Eifelohr
+  ctx.apiDecideRequest(chef.token, rc.id, true, '');
+
+  const cal = ctx.apiStandortCalendar(anna.token);
+  check('Kalender: Standort gesetzt', cal.standort === 'Hoffnungsohr');
+  const emails = cal.eintraege.map(e => e.email).sort();
+  check('Kalender: nur eigener Standort', emails.join(',') === 'a@firma.de,b@firma.de');
+  check('Kalender: anderer Standort ausgeschlossen', !cal.eintraege.some(e => e.email === 'c@firma.de'));
+  const annaEntry = cal.eintraege.filter(e => e.email === 'a@firma.de')[0];
+  check('Kalender: self-Flag + Datum + Status', annaEntry.self === true && annaEntry.von === '2027-03-16' && annaEntry.status === 'genehmigt');
+  const benEntry = cal.eintraege.filter(e => e.email === 'b@firma.de')[0];
+  check('Kalender: offener Antrag enthalten', benEntry && benEntry.status === 'offen' && benEntry.self === false);
+})();
+
 // --- Backup ---
 (function () {
   const ctx = loadContext();

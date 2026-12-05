@@ -145,7 +145,78 @@
       wireOvertimeForm(node.getElementById('overtime-form'));
 
       render(node);
+      setupStandortCalendar(data.user.standort);
     }).catch(handleAuthError);
+  }
+
+  // ---- Monatsübersicht (Standort-Kalender) ------------------------------
+  var CAL_PALETTE = [
+    { bg: '#2f6fed', fg: '#fff' }, { bg: '#2b8a3e', fg: '#fff' },
+    { bg: '#d9480f', fg: '#fff' }, { bg: '#9c36b5', fg: '#fff' },
+    { bg: '#0b7285', fg: '#fff' }, { bg: '#c2255c', fg: '#fff' },
+    { bg: '#e8590c', fg: '#fff' }, { bg: '#495057', fg: '#fff' }
+  ];
+  function colorFor(key) {
+    var h = 0; key = String(key);
+    for (var i = 0; i < key.length; i++) { h = (h * 31 + key.charCodeAt(i)) >>> 0; }
+    return CAL_PALETTE[h % CAL_PALETTE.length];
+  }
+  function pad2(n) { return (n < 10 ? '0' : '') + n; }
+
+  function setupStandortCalendar(standortLabel) {
+    var host = document.querySelector('[data-calendar]');
+    if (!host) return;
+    var titleEl = document.querySelector('[data-cal-title]');
+    var stEl = document.querySelector('[data-cal-standort]');
+    if (stEl && standortLabel) stEl.textContent = '· ' + standortLabel;
+    var now = new Date();
+    var cal = { y: now.getFullYear(), m: now.getMonth(), data: null };
+    function draw() { renderCalendar(host, titleEl, cal); }
+    var prev = document.querySelector('[data-cal-prev]');
+    var next = document.querySelector('[data-cal-next]');
+    if (prev) prev.addEventListener('click', function () { cal.m--; if (cal.m < 0) { cal.m = 11; cal.y--; } draw(); });
+    if (next) next.addEventListener('click', function () { cal.m++; if (cal.m > 11) { cal.m = 0; cal.y++; } draw(); });
+    host.innerHTML = '<div class="empty">Lädt …</div>';
+    call('apiStandortCalendar', state.token).then(function (res) {
+      cal.data = res; draw();
+    }).catch(function () { host.innerHTML = '<div class="empty">Übersicht nicht verfügbar.</div>'; });
+  }
+
+  function renderCalendar(host, titleEl, cal) {
+    var monthNames = ['Januar', 'Februar', 'März', 'April', 'Mai', 'Juni',
+      'Juli', 'August', 'September', 'Oktober', 'November', 'Dezember'];
+    var wdNames = ['So', 'Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa'];
+    if (titleEl) titleEl.textContent = monthNames[cal.m] + ' ' + cal.y;
+    host.innerHTML = '';
+    var entries = (cal.data && cal.data.eintraege) || [];
+    var heute = cal.data && cal.data.heute;
+    var daysInMonth = new Date(cal.y, cal.m + 1, 0).getDate();
+    for (var d = 1; d <= daysInMonth; d++) {
+      var iso = cal.y + '-' + pad2(cal.m + 1) + '-' + pad2(d);
+      var wd = new Date(cal.y, cal.m, d).getDay();
+      var isWeekend = (wd === 0 || wd === 6);
+      var people = entries.filter(function (e) { return e.von <= iso && iso <= e.bis; });
+      var row = document.createElement('div');
+      row.className = 'cal-row' + (isWeekend ? ' weekend' : '') +
+        (people.length ? ' has-vac' : '') + (iso === heute ? ' today' : '');
+      var dcell = document.createElement('div');
+      dcell.className = 'cal-date';
+      dcell.innerHTML = '<span class="cal-day">' + d + '.</span><span class="cal-wd">' + wdNames[wd] + '</span>';
+      var names = document.createElement('div');
+      names.className = 'cal-names';
+      people.forEach(function (p) {
+        var chip = document.createElement('span');
+        chip.className = 'cal-chip' + (p.status === 'offen' ? ' pending' : '') + (p.self ? ' self' : '');
+        var c = colorFor(p.email);
+        chip.style.background = c.bg; chip.style.color = c.fg;
+        chip.textContent = p.name + (p.status === 'offen' ? ' (offen)' : '');
+        chip.title = p.name + ' · ' + fmtDate(p.von) + '–' + fmtDate(p.bis) +
+          (p.status === 'offen' ? ' · noch offen' : '');
+        names.appendChild(chip);
+      });
+      row.appendChild(dcell); row.appendChild(names);
+      host.appendChild(row);
+    }
   }
 
   function wireOvertimeForm(form) {

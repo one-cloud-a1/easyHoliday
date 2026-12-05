@@ -62,6 +62,41 @@ function apiGetDashboard(token) {
   };
 }
 
+/**
+ * Urlaube aller Kollegen des eigenen Standorts (für die Monatsübersicht).
+ * Liefert genehmigte und offene Zeiträume; das Frontend filtert je Monat.
+ */
+function apiStandortCalendar(token) {
+  var me = requireAuth_(token);
+  var myKey = standortKey_(me.Standort);
+  var byEmail = {};
+  listEmployees_().forEach(function (e) {
+    if (e.Email && standortKey_(e.Standort) === myKey) {
+      byEmail[String(e.Email).toLowerCase()] = e;
+    }
+  });
+  var myEmail = String(me.Email).toLowerCase();
+  var eintraege = [];
+  listRequests_().forEach(function (r) {
+    var st = String(r.Status).toLowerCase();
+    if (st !== STATUS_APPROVED && st !== STATUS_PENDING) return;
+    var email = String(r.Email).toLowerCase();
+    var emp = byEmail[email];
+    if (!emp) return;
+    var von = normalizeDateValue_(r.Von), bis = normalizeDateValue_(r.Bis);
+    if (!von || !bis) return;
+    eintraege.push({
+      name: emp.Name || email,
+      email: email,
+      von: von,
+      bis: bis,
+      status: st,
+      self: email === myEmail
+    });
+  });
+  return { standort: me.Standort, heute: normalizeDateValue_(new Date()), eintraege: eintraege };
+}
+
 /** Neuen Urlaubsantrag anlegen. */
 function apiSubmitRequest(token, vonIso, bisIso, halberStart, halberEnde, notiz) {
   var emp = requireAuth_(token);
