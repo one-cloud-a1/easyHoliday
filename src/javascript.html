@@ -164,25 +164,32 @@
   function pad2(n) { return (n < 10 ? '0' : '') + n; }
 
   function setupStandortCalendar(standortLabel) {
+    setupCalendar({ api: 'apiStandortCalendar', label: standortLabel, showStandort: false });
+  }
+  function setupAdminCalendar() {
+    setupCalendar({ api: 'apiAdminCalendar', label: 'alle Standorte', showStandort: true });
+  }
+
+  function setupCalendar(opts) {
     var host = document.querySelector('[data-calendar]');
     if (!host) return;
     var titleEl = document.querySelector('[data-cal-title]');
     var stEl = document.querySelector('[data-cal-standort]');
-    if (stEl && standortLabel) stEl.textContent = '· ' + standortLabel;
+    if (stEl && opts.label) stEl.textContent = '· ' + opts.label;
     var now = new Date();
     var cal = { y: now.getFullYear(), m: now.getMonth(), data: null };
-    function draw() { renderCalendar(host, titleEl, cal); }
+    function draw() { renderCalendar(host, titleEl, cal, opts.showStandort); }
     var prev = document.querySelector('[data-cal-prev]');
     var next = document.querySelector('[data-cal-next]');
     if (prev) prev.addEventListener('click', function () { cal.m--; if (cal.m < 0) { cal.m = 11; cal.y--; } draw(); });
     if (next) next.addEventListener('click', function () { cal.m++; if (cal.m > 11) { cal.m = 0; cal.y++; } draw(); });
     host.innerHTML = '<div class="empty">Lädt …</div>';
-    call('apiStandortCalendar', state.token).then(function (res) {
+    call(opts.api, state.token).then(function (res) {
       cal.data = res; draw();
     }).catch(function () { host.innerHTML = '<div class="empty">Übersicht nicht verfügbar.</div>'; });
   }
 
-  function renderCalendar(host, titleEl, cal) {
+  function renderCalendar(host, titleEl, cal, showStandort) {
     var monthNames = ['Januar', 'Februar', 'März', 'April', 'Mai', 'Juni',
       'Juli', 'August', 'September', 'Oktober', 'November', 'Dezember'];
     var wdNames = ['So', 'Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa'];
@@ -209,8 +216,9 @@
         chip.className = 'cal-chip' + (p.status === 'offen' ? ' pending' : '') + (p.self ? ' self' : '');
         var c = colorFor(p.email);
         chip.style.background = c.bg; chip.style.color = c.fg;
-        chip.textContent = p.name + (p.status === 'offen' ? ' (offen)' : '');
-        chip.title = p.name + ' · ' + fmtDate(p.von) + '–' + fmtDate(p.bis) +
+        var label = p.name + (showStandort && p.standort ? ' (' + p.standort + ')' : '');
+        chip.textContent = label + (p.status === 'offen' ? ' · offen' : '');
+        chip.title = label + ' · ' + fmtDate(p.von) + '–' + fmtDate(p.bis) +
           (p.status === 'offen' ? ' · noch offen' : '');
         names.appendChild(chip);
       });
@@ -357,6 +365,7 @@
       renderTeam(node.querySelector('[data-team]'), data.team);
       renderOvertimeTeam(node.querySelector('[data-ot-team]'), data.overtimeTeam);
       render(node);
+      setupAdminCalendar();
     }).catch(handleAuthError);
   }
 
@@ -540,7 +549,9 @@
       var sub = document.createElement('span');
       sub.className = 'muted';
       sub.textContent = 'Anspruch ' + fmtNum(b.anspruch) + ' + Übertrag ' + fmtNum(b.uebertrag) +
-        ' − genehmigt ' + fmtNum(b.genehmigt) + ' · offen ' + fmtNum(b.offen);
+        ' − genehmigt ' + fmtNum(b.genehmigt) +
+        (b.betriebsschliessung ? ' − Betriebsurlaub ' + fmtNum(b.betriebsschliessung) : '') +
+        ' · offen ' + fmtNum(b.offen);
       meta.appendChild(name); meta.appendChild(sub);
       var rest = document.createElement('div');
       rest.className = 'days';

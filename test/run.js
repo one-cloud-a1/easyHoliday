@@ -430,6 +430,14 @@ console.log('Urlaubstool – Tests\n');
   check('Kalender: self-Flag + Datum + Status', annaEntry.self === true && annaEntry.von === '2027-03-16' && annaEntry.status === 'genehmigt');
   const benEntry = cal.eintraege.filter(e => e.email === 'b@firma.de')[0];
   check('Kalender: offener Antrag enthalten', benEntry && benEntry.status === 'offen' && benEntry.self === false);
+
+  // Admin-Kalender: alle Standorte, Standort je Eintrag, nur Admin.
+  check('Admin-Kalender nur für Admin', throws(() => ctx.apiAdminCalendar(anna.token)));
+  const adm = ctx.apiAdminCalendar(chef.token);
+  const admEmails = adm.eintraege.map(e => e.email).sort();
+  check('Admin-Kalender enthält alle Standorte', admEmails.join(',') === 'a@firma.de,b@firma.de,c@firma.de');
+  const cemEntry = adm.eintraege.filter(e => e.email === 'c@firma.de')[0];
+  check('Admin-Kalender: Standort je Eintrag', cemEntry && cemEntry.standort === 'Eifelohr');
 })();
 
 // --- Backup ---

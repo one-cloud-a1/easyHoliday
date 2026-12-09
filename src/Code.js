@@ -97,6 +97,37 @@ function apiStandortCalendar(token) {
   return { standort: me.Standort, heute: normalizeDateValue_(new Date()), eintraege: eintraege };
 }
 
+/**
+ * Monatsübersicht für die Verwaltung: Urlaube ALLER Mitarbeiter (alle
+ * Standorte), damit Überschneidungen sichtbar werden. Je Eintrag mit Standort.
+ */
+function apiAdminCalendar(token) {
+  requireAdmin_(token);
+  var byEmail = {};
+  listEmployees_().forEach(function (e) {
+    if (e.Email) byEmail[String(e.Email).toLowerCase()] = e;
+  });
+  var eintraege = [];
+  listRequests_().forEach(function (r) {
+    var st = String(r.Status).toLowerCase();
+    if (st !== STATUS_APPROVED && st !== STATUS_PENDING) return;
+    var email = String(r.Email).toLowerCase();
+    var emp = byEmail[email];
+    var von = normalizeDateValue_(r.Von), bis = normalizeDateValue_(r.Bis);
+    if (!von || !bis) return;
+    eintraege.push({
+      name: emp ? (emp.Name || email) : email,
+      email: email,
+      standort: emp ? emp.Standort : '',
+      von: von,
+      bis: bis,
+      status: st,
+      self: false
+    });
+  });
+  return { standort: 'alle Standorte', heute: normalizeDateValue_(new Date()), eintraege: eintraege };
+}
+
 /** Neuen Urlaubsantrag anlegen. */
 function apiSubmitRequest(token, vonIso, bisIso, halberStart, halberEnde, notiz) {
   var emp = requireAuth_(token);
